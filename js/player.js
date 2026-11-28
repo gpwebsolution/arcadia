@@ -526,6 +526,7 @@
   let pausedByUser = false;
   let pauseBadge = null;
   let lastStart = { mode: 'quick' };
+  let stageFocused = false;
 
   /* Regras detalhadas e recursos de configuração disponíveis neste jogo. */
   const rules = A.rules[gameId] || meta.how;
@@ -1138,6 +1139,7 @@
 
       closeSettings();
       overlay.hidden = true;
+      stageFocused = true;
       stage.innerHTML = '';
       padHost.innerHTML = '';
       pausedByUser = false;
@@ -1444,6 +1446,43 @@
       updatePauseUI();
     }
   });
+
+  /* ---------------------------------------------------------------------------
+     CAPTURA DO TECLADO NO PALCO
+     Enquanto uma partida está ativa e o jogador clicou na moldura do jogo, as
+     setas e o espaço NÃO podem rolar a página. Isso vale para todos os jogos,
+     inclusive os que leem o teclado direto do kit (como o Pong), que não passam
+     por K.onKey. Clicar fora da moldura devolve a rolagem normal ao navegador,
+     então dá para ler a página sem sair da partida.
+     --------------------------------------------------------------------------- */
+  const frameEl = $('frame');
+  const SCROLL_KEYS = new Set([
+    'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown',
+    'Space', ' ', 'PageUp', 'PageDown', 'Home', 'End'
+  ]);
+
+  function typingInField(target) {
+    if (!target) return false;
+    const tag = (target.tagName || '').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  /* Clicar dentro da moldura ativa a captura de teclado do jogo. */
+  frameEl.addEventListener('pointerdown', () => { stageFocused = true; }, true);
+
+  /* Clicar em qualquer lugar fora da moldura libera a rolagem por teclado. */
+  document.addEventListener('pointerdown', event => {
+    if (!frameEl.contains(event.target)) stageFocused = false;
+  }, true);
+
+  /* Usa a fase de captura para chegar antes dos handlers do próprio jogo. */
+  addEventListener('keydown', event => {
+    if (!stageFocused || !gameRunning()) return;
+    if (!overlay.hidden || !cfgWrap.hidden || leaveLayer) return;
+    if (typingInField(event.target)) return;
+    if (!SCROLL_KEYS.has(event.code) && !SCROLL_KEYS.has(event.key)) return;
+    event.preventDefault();
+  }, { capture: true });
 
   /* Enter inicia/reinicia; P pausa/continua. */
   addEventListener('keydown', event => {
