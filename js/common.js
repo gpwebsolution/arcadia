@@ -174,21 +174,25 @@
   };
 
   A.campaign = (K, total = 40) => {
-    const saved = K.story ? A.story.get(K.id) : null;
-    let level = saved ? Math.min(total, saved.level) : 1;
-    let completed = saved ? saved.completed : false;
-    const save = () => { if (K.story) A.story.set(K.id, level, completed); };
+    /* No modo Sobrevivência não existe campanha: é uma única fase, sem save
+       de progresso. O recorde é salvo em uma chave separada pelo kit. */
+    const survival = K.mode === 'survival' || K.survival;
+    const saved = K.story && !survival ? A.story.get(K.id) : null;
+    let level = survival ? 1 : (saved ? Math.min(total, saved.level) : 1);
+    let completed = survival ? false : (saved ? saved.completed : false);
+    const max = survival ? 1 : total;
+    const save = () => { if (K.story && !survival) A.story.set(K.id, level, completed); };
     const go = (cont, sound) => {
       if (sound) A.sfx('win');
       cont();
     };
     return {
       get level() { return level; },
-      get total() { return total; },
-      get last() { return level >= total; },
-      get tag() { return 'Fase ' + level + '/' + total; },
+      get total() { return max; },
+      get last() { return survival ? true : level >= total; },
+      get tag() { return survival ? 'Sobrevivência' : 'Fase ' + level + '/' + total; },
       advance(subtitle, cont, sound = true) {
-        if (level >= total) return false;
+        if (survival || level >= total) return false;
         level++;
         save();
         /* Recompensa em moedas do PRÓPRIO jogo. Não existe carteira global. */
@@ -212,7 +216,7 @@
         return true;
       },
       next(subtitle, sound = true) {
-        if (level >= total) return false;
+        if (survival || level >= total) return false;
         level++;
         save();
         K.banner('FASE ' + level + '/' + total, subtitle || '');
@@ -221,9 +225,11 @@
       },
       finish(message, score) {
         completed = true;
-        save();
-        if (A.economy && A.activeGame) A.economy.earn(A.activeGame, 150, 'silent');
-        K.over(message || 'Campanha completa! 🏆', score == null ? K.score : score);
+        if (!survival) {
+          save();
+          if (A.economy && A.activeGame) A.economy.earn(A.activeGame, 150, 'silent');
+        }
+        K.over(message || (survival ? 'Sobrevivência encerrada' : 'Campanha completa! 🏆'), score == null ? K.score : score);
       }
     };
   };
@@ -425,6 +431,8 @@
      animações (prefers-reduced-motion), os efeitos são desativados.
      =========================================================================== */
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* Exposto para os jogos (ex.: K.burst) respeitarem a preferência do sistema. */
+  A.reduceMotion = reduceMotion;
   const FX_COLORS = ['#7c5cff', '#00e0b8', '#ff4d8d', '#ffd23f', '#4c7dff', '#3ddc84', '#ff9f43'];
   const fx = A.fx = {};
 
@@ -695,15 +703,15 @@
   };
 
   A.ranking = {
-    bots(id, low, anchor) {
-      const key = 'rankBots:' + id;
+    bots(id, low, anchor, scope = 'normal') {
+      const key = 'rankBots:' + id + (scope === 'survival' ? ':survival' : '');
       const cached = store.get(key, null);
       if (Array.isArray(cached) && cached.length) return cached;
 
       const seed = seedFromString(id);
       const random = A.rng(seed);
       const names = A.seededShuffle(BOT_NAMES, seed).slice(0, 9);
-      const range = botRange(id);
+      const range = scope === 'survival' ? [5, 400] : botRange(id);
       const factorsHigh = [0.52, 0.68, 0.81, 0.94, 1.06, 1.18, 1.33, 0.75, 1.24];
       const factorsLow = [0.57, 0.69, 0.78, 0.9, 1.02, 1.14, 1.27, 0.84, 1.2];
 
@@ -723,12 +731,15 @@
       return bots;
     },
 
-    list(id) {
-      const entries = A.gameHistory.get(id);
+    list(id, scope = 'normal') {
+      const survival = scope === 'survival';
+      const entries = A.gameHistory.get(id).filter(entry =>
+        survival ? entry.mode === 'survival' : entry.mode !== 'survival'
+      );
       const low = (A.lowGames && A.lowGames.has(id)) || entries.some(entry => entry.low);
-      const best = store.get('best:' + id, null);
+      const best = store.get('best:' + id + (survival ? ':survival' : ''), null);
       const anchor = best != null ? best : (entries.length ? entries[0].score : null);
-      const rows = A.ranking.bots(id, low, anchor)
+      const rows = A.ranking.bots(id, low, anchor, scope)
         .map(bot => ({ name: bot.name, score: bot.score, text: A.rankText(id, bot.score), bot: true }));
 
       let playerEntry = null;
@@ -753,6 +764,7 @@
       return {
         low,
         best,
+        scope,
         hasName: !!A.player.raw(),
         rows: rows.map((row, index) => Object.assign({ place: index + 1 }, row))
       };

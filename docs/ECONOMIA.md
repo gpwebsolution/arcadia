@@ -59,6 +59,20 @@ infinita ou multiplicador global. Modos que aumentam recompensa cobram algo.
 | Noite Estrelada | modo | 460 | cenário escuro, pontos ×2 |
 | Outono | cenário | 160 | tabuleiro em tons de outono |
 
+**Fase 2 — campanha evolutiva.** A Cobrinha ganhou elementos por bloco de fases:
+pedras (fase 6+), caçador que persegue a cabeça (fase 11+), portais (fases 16,
+25 e 35+), maçã podre que tira 1 de progresso (fase 21+) e chefe nas fases 10,
+20, 30 e 40. Maçãs douradas valem 2 de progresso e ferem o chefe. Biomas mudam a
+cada 10 fases (Jardim, Caverna, Noite, Vulcão, Cosmos). A pontuação por maçã é
+10, dourada 25 e chefe 150; a Noite Estrelada dobra os pontos. O caçador e o
+chefe nunca andam para cima da cabeça: só matam se o jogador entrar neles, o que
+mantém a morte previsível. As fases de chefe não têm pedras nem maçã podre.
+
+**Ajuda adaptativa.** Após 3 mortes seguidas na mesma fase, a próxima tentativa
+aplica “modo calmo”: velocidade 12% menor, uma pedra a menos e um escudo grátis.
+A contagem fica em `arc:snake:fails` e zera ao concluir a fase. Não é anunciada
+como recompensa nem altera moedas.
+
 ### Pássaro Saltitante — moeda “Penas de Ouro” 🪶
 
 | Item | Tipo | Custo | Efeito/limite |
@@ -70,6 +84,23 @@ infinita ou multiplicador global. Modos que aumentam recompensa cobram algo.
 | Voo Noturno | modo | 440 | céu noturno, pontos ×2 |
 | Turbo | modo | 600 | canos 35% mais rápidos, pontos ×3 |
 | Mar de Nuvens | cenário | 180 | céu claro com nuvens |
+
+**Fase 2 — campanha evolutiva.** A campanha ganhou cinco biomas (Campo,
+Entardecer, Noite, Tempestade e Aurora), penas douradas, correntes de ar
+alternadas, canos móveis e o Corvo Rei nas fases 10/20/30/40. O chefe é um
+gate móvel: atravesse o vão para causar 1 dano (3 a 5 travessias por chefe) e
+desvie das penas lançadas. A fase de penas douradas (5/15/25/35) só avança
+coletando as penas. O escudo absorve uma batida por fase; o Vento a Favor
+reduz a queda por 4 s, uma vez por fase. A dificuldade nativa multiplica a
+velocidade e amplia/reduz o vão.
+
+**Ajuda adaptativa.** Após 3 mortes seguidas na mesma fase, a próxima tentativa
+aplica “modo calmo”: 10% mais lento, vão 14 px maior e escudo grátis. A
+contagem fica em `arc:flappy:fails` e zera ao concluir a fase.
+
+**Sobrevivência.** Fase infinita, sem save de campanha. A cada 5 canos a
+velocidade aumenta; canos móveis entram a partir de 10 e correntes de ar a
+partir de 20. O recorde fica em `arc:best:flappy:survival`.
 
 ### Paciência — moeda “Moedas de Paciência” 🃏
 
@@ -107,12 +138,21 @@ os 74 jogos.
 
 ## 5. Desafios, conquistas e diário
 
-- Desafios por jogo: 3 próprios nos pilotos (métricas cumulativas, sem “hoje”
-  no texto).
-- Conquistas: 3 por piloto, com selo e data na aba “Conquistas” da loja.
+- Desafios por jogo: 3 próprios nos pilotos; a Cobrinha tem 5 (incluindo
+  maçãs douradas e chefes), sempre com métricas cumulativas e sem “hoje” no texto.
+- Conquistas: 3 por piloto; a Cobrinha tem 6 (primeira maçã, garimpeiro, primeiro
+  chefe, fase 10, fase 20 e campanha completa), com selo e data na aba
+  “Conquistas” da loja.
 - Desafio diário: 2 partidas concluídas no dia, recompensa de 40 moedas do jogo,
   sequência de dias (`streak`). A recompensa nunca sai da moeda do jogo jogado.
 - O portal não mostra saldo nem loja; tudo fica na página do jogo.
+
+## 5.1 Sobrevivência
+
+- É uma fase única, sem save de campanha e sem entrada no ranking normal.
+- O recorde fica em `arc:best:<id>:survival` e aparece na aba Sobrevivência.
+- A partida ainda paga moedas pelo placar, como qualquer partida; não há
+  recompensa extra de conclusão de campanha.
 
 ## 6. Regras de implementação
 

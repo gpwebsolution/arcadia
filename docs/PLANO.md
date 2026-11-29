@@ -57,22 +57,33 @@ Pendências da Fase 1 (para fechar antes de replicar em massa):
 
 ## Fase 2 — Dez jogos carro-chefe
 
-Ordem sugerida (um commit por jogo, com checklist da seção 8):
+Status em 2026-11-28: **2 de 10 concluídos**. O fluxo transversal de modos
+(Novo jogo / Continuar / Sobrevivência) e a escolha de dificuldade antes da
+partida também foram concluídos nesta data.
 
-1. Cobrinha (aprofundar campanha: obstáculos, chefes, biomas)
-2. Pássaro Saltitante (clima, canos móveis, chefe)
-3. Dino Corredor
-4. Quebra-Tijolos
-5. Blocos Caindo
-6. Come-Come
-7. Invasores do Espaço
-8. 2048
-9. Sudoku
-10. Termo
+| # | Jogo | Status | Entrega principal |
+|---|---|---|---|
+| 1 | Cobrinha | concluído | biomas, pedras, caçador, portais, maçã podre, chefes 10/20/30/40, metas alternadas, ajuda adaptativa |
+| 2 | Pássaro Saltitante | concluído | 5 biomas, correntes de ar, canos móveis, penas douradas, Corvo Rei 10/20/30/40, ajuda adaptativa |
+| 3 | Dino Corredor | próximo | — |
+| 4 | Quebra-Tijolos | pendente | — |
+| 5 | Blocos Caindo | pendente | — |
+| 6 | Come-Come | pendente | — |
+| 7 | Invasores do Espaço | pendente | — |
+| 8 | 2048 | pendente | — |
+| 9 | Sudoku | pendente | — |
+| 10 | Termo | pendente | — |
 
 Para cada jogo: manifesto completo, loja própria, tutorial, conquistas,
 campanha com novidade mecânica a cada 5–10 fases, arte própria, áudio sintetizado
 com variação, capa 16:9/1:1 e teste de 10 minutos no celular.
+
+A Cobrinha e o Pássaro ainda dependem de teste manual em celular real e de capas
+16:9/1:1 (previstas para a Fase 4, junto com a home visual). O checklist da
+seção 8 foi aplicado aos dois jogos; os itens não executáveis neste ambiente
+estão anotados no relatório da fase. O Pássaro ganhou teste próprio
+(`npm run flappy`) cobrindo os blocos de mecânica, sobrevivência, dificuldade e
+manifesto.
 
 Estimativa: 2–3 dias por jogo (20–30 dias).
 
@@ -133,7 +144,7 @@ Fase 1:
 10. `pilotos: aprofunda cobrinha, pássaro e paciência`
 
 Fase 2+ (um commit por jogo): `snake: refaz campanha com biomas e chefe`,
-`flappy: adiciona clima e canos móveis`, etc.
+`flappy: refaz campanha com correntes de ar e Corvo Rei`, etc.
 
 ## Fora de escopo agora
 

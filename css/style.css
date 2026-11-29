@@ -865,8 +865,19 @@ body.cfg-open{overflow:hidden}
 .m-duo{--mc:#4c7dff}
 .m-champ{--mc:#ff9f43}
 .m-story{--mc:#00e0b8}
+.m-survival{--mc:#ff4d8d}
 /* Se sobrar um único cartão na última linha, ele ocupa a largura toda. */
 .hub-modes > .mode-card:last-child:nth-child(even){grid-column:1/-1}
+
+/* Abas de ranking (normal x sobrevivência). */
+.hub-tabs{display:flex;gap:8px;padding:0 24px;margin:0 0 12px}
+.hub-tab{
+  flex:1;padding:9px 12px;border-radius:12px;font-size:12px;font-weight:800;
+  color:var(--mut);background:rgba(255,255,255,.05);border:1px solid var(--line);
+  transition:.16s;
+}
+.hub-tab:hover{color:var(--txt);background:rgba(255,255,255,.09)}
+.hub-tab.on{color:#fff;background:hsl(var(--h) 80% 52% / .22);border-color:hsl(var(--h) 80% 60% / .5)}
 
 /* ------------------------------------------------------------------ extras */
 .hub-tools{

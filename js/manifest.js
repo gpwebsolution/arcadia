@@ -25,14 +25,16 @@
       categoria: 'arcade',
       icone: '🐍',
       tags: ['clássico', 'campanha', 'um jogador', 'deslize'],
-      descricaoCurta: 'Coma maçãs, cresça e não bata no próprio corpo.',
-      descricaoLonga: 'Guie a cobra pelo tabuleiro, coma as maçãs da fase e cresça sem encostar nas paredes nem no próprio rabo. A campanha tem 40 fases com metas e velocidades próprias.',
+      descricaoCurta: 'Coma maçãs, desvie de caçadores e derrote chefes.',
+      descricaoLonga: 'Guie a cobra por 40 fases com biomas próprios. Coma maçãs, desvie de pedras, caçadores e maçãs podres, use portais e colete maçãs douradas para ferir o chefe a cada 10 fases. A dificuldade se adapta se você perder várias vezes seguidas.',
       dificuldade: 'fácil',
       duracaoTipica: '2–5 min',
       controles: { teclado: true, toque: true, gamepad: false },
       tutorial: [
         'Deslize o dedo ou use as setas para mover a cobra.',
-        'Coma a maçã 🍎 para crescer e cumprir a meta da fase.',
+        'Coma maçãs 🍎 para crescer e cumprir a meta da fase.',
+        'Maçãs douradas ⭐ valem mais e ferem chefes.',
+        'Desvie de pedras, do caçador e das maçãs podres.',
         'Não bata nas paredes nem no próprio corpo.'
       ],
       loja: {
@@ -49,12 +51,17 @@
       },
       desafios: [
         { id: 'snake-frutas', titulo: 'Colheita', desc: 'Coma 20 frutas no total', metrica: 'frutas', alvo: 20, recompensa: 50 },
+        { id: 'snake-ouros', titulo: 'Garimpo', desc: 'Coma 10 maçãs douradas no total', metrica: 'ouros', alvo: 10, recompensa: 80 },
+        { id: 'snake-chefe', titulo: 'Caçador de chefes', desc: 'Derrote 1 chefe', metrica: 'chefes', alvo: 1, recompensa: 120 },
         { id: 'snake-fase5', titulo: 'Cobra crescida', desc: 'Alcance a fase 5 da campanha', metrica: 'fase', alvo: 5, recompensa: 90 },
         { id: 'snake-record', titulo: 'Novo recorde', desc: 'Bata seu recorde pessoal', metrica: 'recorde', alvo: 1, recompensa: 70 }
       ],
       conquistas: [
         { id: 'snake-primeira', nome: 'Primeira maçã', desc: 'Coma a primeira fruta.', metrica: 'frutas', alvo: 1 },
+        { id: 'snake-ouro10', nome: 'Garimpeiro', desc: 'Coma 10 maçãs douradas.', metrica: 'ouros', alvo: 10 },
+        { id: 'snake-chefe1', nome: 'Primeiro chefe', desc: 'Derrote o primeiro chefe.', metrica: 'chefes', alvo: 1 },
         { id: 'snake-fase10', nome: 'Meio caminho', desc: 'Chegue à fase 10.', metrica: 'fase', alvo: 10 },
+        { id: 'snake-fase20', nome: 'Explorador', desc: 'Chegue à fase 20.', metrica: 'fase', alvo: 20 },
         { id: 'snake-campanha', nome: 'Lenda da campanha', desc: 'Conclua as 40 fases.', metrica: 'fase', alvo: 40 }
       ]
     },
@@ -65,15 +72,17 @@
       categoria: 'arcade',
       icone: '🐤',
       tags: ['clássico', 'campanha', 'toque', 'reflexo'],
-      descricaoCurta: 'Bata as asas e passe pelos canos sem encostar.',
-      descricaoLonga: 'Um toque para bater as asas, outro para corrigir a altura. Atravesse os canos, cumpra a meta de cada fase e sobreviva aos vãos cada vez menores da campanha.',
+      descricaoCurta: 'Voe entre canos, colete penas e derrote o Corvo Rei.',
+      descricaoLonga: 'Um toque para bater as asas. Atravesse canos fixos e móveis, resista às correntes de ar, colete penas douradas e derrote o Corvo Rei a cada 10 fases. A campanha tem 40 fases e cinco biomas; a sobrevivência é infinita.',
       dificuldade: 'média',
       duracaoTipica: '1–3 min',
       controles: { teclado: true, toque: true, gamepad: false },
       tutorial: [
         'Toque na tela (ou aperte Espaço) para bater as asas.',
-        'Passe pelo vão entre os canos, sem encostar neles.',
-        'Cada cano vale 1 ponto; complete a meta da fase.'
+        'Passe pelo vão entre os canos sem encostar neles.',
+        'Penas douradas ⭐ valem pontos extras e cumprem metas.',
+        'Correntes de ar empurram o pássaro para cima ou para baixo.',
+        'No chefe, atravesse o vão do Corvo Rei para feri-lo.'
       ],
       loja: {
         moeda: { nome: 'Penas de Ouro', icone: '🪶', cor: '#ffd23f' },
@@ -88,12 +97,17 @@
         ]
       },
       desafios: [
-        { id: 'flappy-canos', titulo: 'Passagem limpa', desc: 'Passe por 15 canos no total', metrica: 'canos', alvo: 15, recompensa: 50 },
-        { id: 'flappy-fase5', titulo: 'Voo alto', desc: 'Alcance a fase 5 da campanha', metrica: 'fase', alvo: 5, recompensa: 90 },
+        { id: 'flappy-canos', titulo: 'Passagem limpa', desc: 'Passe por 20 canos no total', metrica: 'canos', alvo: 20, recompensa: 50 },
+        { id: 'flappy-penas', titulo: 'Penas de ouro', desc: 'Colete 15 penas douradas no total', metrica: 'penas', alvo: 15, recompensa: 80 },
+        { id: 'flappy-chefe', titulo: 'Corvo derrotado', desc: 'Derrote 2 chefes', metrica: 'chefes', alvo: 2, recompensa: 120 },
+        { id: 'flappy-fase5', titulo: 'Voo alto', desc: 'Alcance a fase 10 da campanha', metrica: 'fase', alvo: 10, recompensa: 90 },
         { id: 'flappy-record', titulo: 'Novo recorde', desc: 'Bata seu recorde pessoal', metrica: 'recorde', alvo: 1, recompensa: 70 }
       ],
       conquistas: [
         { id: 'flappy-primeiro', nome: 'Primeiro cano', desc: 'Passe pelo primeiro cano.', metrica: 'canos', alvo: 1 },
+        { id: 'flappy-canos25', nome: 'Voo firme', desc: 'Passe por 25 canos.', metrica: 'canos', alvo: 25 },
+        { id: 'flappy-penas10', nome: 'Colecionador', desc: 'Colete 10 penas douradas.', metrica: 'penas', alvo: 10 },
+        { id: 'flappy-chefe1', nome: 'Caçador de corvos', desc: 'Derrote o primeiro chefe.', metrica: 'chefes', alvo: 1 },
         { id: 'flappy-fase10', nome: 'Asas firmes', desc: 'Chegue à fase 10.', metrica: 'fase', alvo: 10 },
         { id: 'flappy-campanha', nome: 'Voo lendário', desc: 'Conclua as 40 fases.', metrica: 'fase', alvo: 40 }
       ]

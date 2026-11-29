@@ -5,6 +5,12 @@ Recordes, favoritos, "recentes" e o progresso de cada jogo ficam salvos no
 `localStorage` do navegador.
 
 ## ⭐ Destaques de estúdio
+- **Cobrinha (Fase 2)** — campanha de 40 fases com 5 biomas, pedras, caçador,
+  portais, maçãs podres, maçãs douradas e chefes nas fases 10/20/30/40. Ajuda
+  adaptativa após derrotas seguidas e loja com habilidades exclusivas.
+- **Pássaro Saltitante (Fase 2)** — 5 biomas, penas douradas, correntes de ar,
+  canos móveis e o Corvo Rei nas fases 10/20/30/40. Sobrevivência infinita,
+  dificuldade nativa e ajuda adaptativa após 3 quedas seguidas.
 - **Futebol de Campo** — estádio com torcida animada, gramado listrado, goleiros
   que se esticam, chute carregado, pique com stamina, IA com ataque/defesa,
   clima (dia/noite/chuva), modo 2 jogadores e campeonato de 3 rodadas com gol de ouro.
@@ -17,6 +23,10 @@ Recordes, favoritos, "recentes" e o progresso de cada jogo ficam salvos no
   duração, voltas, clima do estádio e densidade do trânsito.
 
 ## 🧭 Produto (Fase 1)
+- **Modos antes da partida**: Novo jogo, Continuar (quando há progresso salvo) e
+  Sobrevivência (uma fase, com recorde próprio e sem alterar a campanha). Depois
+  do modo, o jogador escolhe Fácil, Normal ou Difícil; a escolha fica salva nos
+  Ajustes daquele jogo.
 - **Tutorial interativo** na primeira partida de cada jogo migrado, com opção de
   pular e de rever nos Ajustes.
 - **Loja própria por jogo** nos pilotos Cobrinha, Pássaro Saltitante e Paciência:
@@ -150,6 +160,8 @@ Nada em `tools/` é necessário para o site publicado.
 cd tools && npm install
 npm run smoke    # home + 74 jogos em Chrome headless
 npm run verify   # catálogo, migração, lojas e tutorial dos pilotos
+npm run snake    # blocos de mecânica da Cobrinha + ajuda adaptativa
+npm run flappy   # blocos de mecânica do Pássaro + sobrevivência
 ```
 
 Detalhes e Lighthouse em `tools/README.md`. Auditoria, plano e decisões ficam

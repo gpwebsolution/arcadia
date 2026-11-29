@@ -89,6 +89,28 @@ function findChrome() {
   return candidates.find(candidate => fs.existsSync(candidate));
 }
 
+/* Teste offline: recursos externos (fontes, bandeiras) são respondidos localmente
+   para não depender de rede nem gerar erro de console. */
+const OFFLINE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+  'base64'
+);
+
+function offlineRoute(page, base) {
+  return page.route('**/*', route => {
+    const url = route.request().url();
+    if (url.startsWith(base) || url.startsWith('data:')) return route.continue();
+    const type = route.request().resourceType();
+    if (type === 'image') {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: OFFLINE_PNG });
+    }
+    if (type === 'stylesheet') {
+      return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    }
+    return route.fulfill({ status: 204, body: '' });
+  });
+}
+
 async function testPage(browser, base, target, isGame) {
   const problems = [];
   const context = await browser.newContext({
@@ -96,6 +118,8 @@ async function testPage(browser, base, target, isGame) {
     reducedMotion: 'no-preference'
   });
   const page = await context.newPage();
+
+  await offlineRoute(page, base);
 
   page.on('console', message => {
     if (message.type() === 'error') problems.push('console: ' + message.text());
@@ -119,6 +143,10 @@ async function testPage(browser, base, target, isGame) {
       const play = page.locator('#ov [data-mode]').first();
       await play.waitFor({ state: 'visible', timeout: INIT_TIMEOUT });
       await play.click({ timeout: INIT_TIMEOUT });
+
+      const diff = page.locator('#ov [data-diff="normal"]');
+      await diff.waitFor({ state: 'visible', timeout: INIT_TIMEOUT });
+      await diff.click({ timeout: INIT_TIMEOUT });
 
       await page.waitForFunction(() => {
         const stage = document.getElementById('stage');

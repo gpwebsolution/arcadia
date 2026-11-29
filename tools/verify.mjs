@@ -75,6 +75,27 @@ function findChrome() {
   return candidates.find(candidate => fs.existsSync(candidate));
 }
 
+const OFFLINE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M8AAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+  'base64'
+);
+
+/* Teste offline: recursos externos são respondidos localmente. */
+function offlineRoute(page) {
+  return page.route('**/*', route => {
+    const url = route.request().url();
+    if (url.startsWith('http://127.0.0.1') || url.startsWith('data:')) return route.continue();
+    const type = route.request().resourceType();
+    if (type === 'image') {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: OFFLINE_PNG });
+    }
+    if (type === 'stylesheet') {
+      return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    }
+    return route.fulfill({ status: 204, body: '' });
+  });
+}
+
 function watchProblems(page) {
   const problems = [];
   page.on('console', message => {
@@ -87,12 +108,21 @@ function watchProblems(page) {
 async function newPage(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
+  await offlineRoute(page);
   const problems = watchProblems(page);
   return { context, page, problems };
 }
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+/* Fluxo atual: escolher modo -> escolher dificuldade -> iniciar. */
+async function startNormal(page) {
+  await page.locator('#ov [data-mode]').first().click();
+  const diff = page.locator('#ov [data-diff="normal"]');
+  await diff.waitFor({ state: 'visible', timeout: 15000 });
+  await diff.click();
 }
 
 async function testCatalog(browser, base) {
@@ -206,7 +236,7 @@ async function testPilot(browser, base, id, expensive) {
     }));
   }, id);
   await page.goto(base + '/game.html?g=' + id, { waitUntil: 'load' });
-  await page.locator('#ov [data-mode]').first().click();
+  await startNormal(page);
   await page.waitForTimeout(400);
 
   const tutorialShown = await page.locator('.tut-layer').count();
@@ -265,7 +295,7 @@ async function testPilot(browser, base, id, expensive) {
 
   /* Recarrega: o tutorial já visto não deve reaparecer. */
   await page.reload({ waitUntil: 'load' });
-  await page.locator('#ov [data-mode]').first().click();
+  await startNormal(page);
   await page.waitForTimeout(350);
   assert(await page.locator('.tut-layer').count() === 0, id + ': tutorial reapareceu na segunda partida');
 
@@ -284,7 +314,7 @@ async function testBlockedStorage(browser, base) {
     } catch (error) {}
   });
   await page.goto(base + '/game.html?g=snake', { waitUntil: 'load' });
-  await page.locator('#ov [data-mode]').first().click();
+  await startNormal(page);
   await page.waitForTimeout(400);
   await skipTutorial(page);
   const running = await page.locator('#stage canvas').count();

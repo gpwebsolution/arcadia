@@ -39,15 +39,20 @@
      =========================================================================== */
   A.createKit = function (options) {
     const config = options.config || A.getGameConfig(options.id);
+    const survival = options.survival === true || options.mode === 'survival';
+    const bestKey = 'best:' + options.id + (survival ? ':survival' : '');
     const K = {
       root: options.stage,
       keys: {},                       /* teclas canônicas (setas) pressionadas */
       raw: {},                        /* teclas pelo code original (W, A, S, D...) */
       config,                         /* configurações salvas deste jogo */
       difficulty: config.difficulty,
+      diffFactor: A.difficultyFactor(config.difficulty),
+      diffScale: Number(options.diffScale) || 1,
       players: Number(config.players) || 1,
       score: 0,
-      best: A.store.get('best:' + options.id, null),
+      bestKey,
+      best: A.store.get(bestKey, null),
       low: false,                     /* true = menor pontuação é melhor */
       fmt: n => n,                    /* formatação do placar (pode ser trocada) */
       paused: false,
@@ -58,6 +63,7 @@
       _parts: [],                     /* partículas internas do canvas */
       id: options.id,
       mode: options.mode || 'quick',
+      survival,
       story: !!options.story,
       phaseGate: options.phaseGate || null,
       onRevive: options.onRevive || null,
@@ -143,6 +149,7 @@
 
     /* Pequena explosão de partículas dentro do canvas (efeito de jogo). */
     K.burst = (x, y, color, n, speed) => {
+      if (A.reduceMotion) return;
       n = n || 12;
       speed = speed || 3;
       for (let i = 0; i < n; i++) {
@@ -178,7 +185,7 @@
       const better = K.best == null || (K.low ? score < K.best : score > K.best);
       if (better && score !== 0 || (better && K.low)) {
         K.best = score;
-        A.store.set('best:' + options.id, score);
+        A.store.set(K.bestKey, score);
         K.setBest();
         return true;
       }
@@ -253,7 +260,7 @@
 
       const frame = now => {
         if (K.dead) return;
-        const dt = Math.min(0.05, (now - last) / 1000);
+        const dt = Math.min(0.05, (now - last) / 1000) * K.diffScale;
         last = now;
 
         if (!K.paused) {
@@ -647,34 +654,30 @@
         ${segmentedRow('touchControls', 'Controles na tela', 'Auto mostra só em celulares e tablets.', [['auto', 'Auto'], ['always', 'Sempre'], ['off', 'Desligado']])}
       </div>`;
 
-    if (features.difficulty || features.players || features.target || features.minutes || features.laps || features.tournament || features.weather || features.traffic) {
-      html += `<div class="set-group"><h3>Partida</h3>`;
-      if (features.players) {
-        html += segmentedRow('players', 'Modo de jogo', 'No modo 2 jogadores, a disputa é local no mesmo aparelho.', [['1', '1 jogador'], ['2', '2 jogadores']]);
-      }
-      if (features.difficulty) {
-        html += segmentedRow('difficulty', 'Dificuldade', 'Muda a velocidade e a esperteza do adversário.', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']]);
-      }
-      if (features.target) {
-        html += segmentedRow('target', 'Meta de pontos', 'Quem chegar primeiro vence a partida.', [['3', '3'], ['5', '5'], ['7', '7'], ['11', '11']]);
-      }
-      if (features.minutes) {
-        html += segmentedRow('minutes', 'Duração', 'Tempo de cada partida de futebol.', [['1', '1 min'], ['2', '2 min'], ['3', '3 min']]);
-      }
-      if (features.laps) {
-        html += segmentedRow('laps', 'Voltas', 'Quantas voltas completar em cada circuito.', [['3', '3'], ['5', '5'], ['8', '8']]);
-      }
-      if (features.weather) {
-        html += segmentedRow('weather', 'Clima do estádio', 'Muda a iluminação e o visual da partida.', [['day', 'Dia'], ['night', 'Noite'], ['rain', 'Chuva']]);
-      }
-      if (features.traffic) {
-        html += segmentedRow('traffic', 'Trânsito', 'Densidade de carros e caminhões na rodovia.', [['light', 'Leve'], ['normal', 'Normal'], ['heavy', 'Pesado']]);
-      }
-      if (features.tournament) {
-        html += switchRow('tournament', 'Modo campeonato', 'Três partidas com adversários cada vez mais fortes.');
-      }
-      html += `</div>`;
+    html += `<div class="set-group"><h3>Partida</h3>`;
+    html += segmentedRow('difficulty', 'Dificuldade', 'Muda o ritmo e a pressão do jogo. Vale para a próxima partida.', [['easy', 'Fácil'], ['normal', 'Normal'], ['hard', 'Difícil']]);
+    if (features.players) {
+      html += segmentedRow('players', 'Modo de jogo', 'No modo 2 jogadores, a disputa é local no mesmo aparelho.', [['1', '1 jogador'], ['2', '2 jogadores']]);
     }
+    if (features.target) {
+      html += segmentedRow('target', 'Meta de pontos', 'Quem chegar primeiro vence a partida.', [['3', '3'], ['5', '5'], ['7', '7'], ['11', '11']]);
+    }
+    if (features.minutes) {
+      html += segmentedRow('minutes', 'Duração', 'Tempo de cada partida de futebol.', [['1', '1 min'], ['2', '2 min'], ['3', '3 min']]);
+    }
+    if (features.laps) {
+      html += segmentedRow('laps', 'Voltas', 'Quantas voltas completar em cada circuito.', [['3', '3'], ['5', '5'], ['8', '8']]);
+    }
+    if (features.weather) {
+      html += segmentedRow('weather', 'Clima do estádio', 'Muda a iluminação e o visual da partida.', [['day', 'Dia'], ['night', 'Noite'], ['rain', 'Chuva']]);
+    }
+    if (features.traffic) {
+      html += segmentedRow('traffic', 'Trânsito', 'Densidade de carros e caminhões na rodovia.', [['light', 'Leve'], ['normal', 'Normal'], ['heavy', 'Pesado']]);
+    }
+    if (features.tournament) {
+      html += switchRow('tournament', 'Modo campeonato', 'Três partidas com adversários cada vez mais fortes.');
+    }
+    html += `</div>`;
 
     const best = A.store.get('best:' + gameId, null);
     html += `
@@ -718,6 +721,9 @@
           kit.config = A.getGameConfig(gameId);
           kit.players = Number(kit.config.players) || 1;
           kit.difficulty = kit.config.difficulty;
+          kit.diffFactor = A.difficultyFactor(kit.config.difficulty);
+          const native = !!(A.features[gameId] && A.features[gameId].difficulty);
+          kit.diffScale = native ? 1 : ({ easy: 0.88, normal: 1, hard: 1.12 }[kit.config.difficulty] || 1);
         }
         A.sfx('click');
         markRestart();
@@ -833,6 +839,7 @@
   const MODE_NAMES = {
     quick: 'Partida rápida',
     story: 'História',
+    survival: 'Sobrevivência',
     championship: 'Campeonato',
     duo: '2 jogadores'
   };
@@ -964,8 +971,11 @@
     const storyLevel = progress ? progress.level : 1;
     const storyDone = !!(progress && progress.completed);
     const storyPct = storyDone ? 100 : Math.round((storyLevel - 1) / 40 * 100);
-    const storyTitle = storyDone ? 'Rejogar história' : storyLevel > 1 ? 'Continuar história' : 'Começar história';
-    const storySub = storyDone ? 'Campanha concluída · todas as 40 fases' : 'Fase ' + storyLevel + ' de 40 · progresso salvo';
+    const hasStoryProgress = storyGame && progress && !storyDone && storyLevel > 1;
+    const survivalBest = A.store.get('best:' + gameId + ':survival', null);
+    const survivalSub = survivalBest == null
+      ? 'Uma fase, recorde próprio'
+      : 'Recorde: ' + A.rankText(gameId, survivalBest);
     const category = A.cats[meta.cat] || { name: '', icon: '' };
     const homeExtras = gameId === 'solitaire' ? solitaireHome() : null;
     const econ = A.economy && A.economy.isEnabled(gameId) ? A.economy.currency(gameId) : null;
@@ -982,17 +992,31 @@
     const modes = [];
 
     if (storyGame) {
-      modes.push(`<button class="mode-card pri m-story" data-mode="${storyDone ? 'story-reset' : 'story'}" type="button">
-        <i>📖</i><span><b>${storyTitle}</b><small>${storySub}</small></span><em>›</em>
-      </button>`);
-      modes.push(`<button class="mode-card m-quick" data-mode="quick" type="button">
-        <i>⚡</i><span><b>Partida rápida</b><small>Começa na fase 1, sem salvar progresso</small></span>
-      </button>`);
+      if (hasStoryProgress) {
+        modes.push(`<button class="mode-card pri m-story" data-mode="continue" type="button">
+          <i>▶</i><span><b>Continuar</b><small>Fase ${storyLevel} de 40 · progresso salvo</small></span><em>›</em>
+        </button>`);
+        modes.push(`<button class="mode-card m-quick" data-mode="new" type="button">
+          <i>🔄</i><span><b>Novo jogo</b><small>Fase 1 · substitui o progresso salvo</small></span>
+        </button>`);
+      } else if (storyDone) {
+        modes.push(`<button class="mode-card pri m-story" data-mode="new" type="button">
+          <i>🔄</i><span><b>Novo jogo</b><small>Campanha concluída · começar da fase 1</small></span><em>›</em>
+        </button>`);
+      } else {
+        modes.push(`<button class="mode-card pri m-story" data-mode="new" type="button">
+          <i>📖</i><span><b>Novo jogo</b><small>Começa a campanha na fase 1</small></span><em>›</em>
+        </button>`);
+      }
     } else {
-      modes.push(`<button class="mode-card pri m-quick" data-mode="quick" type="button">
-        <i>▶</i><span><b>Jogar agora</b><small>Partida rápida</small></span><em>›</em>
+      modes.push(`<button class="mode-card pri m-quick" data-mode="new" type="button">
+        <i>▶</i><span><b>Novo jogo</b><small>Partida rápida</small></span><em>›</em>
       </button>`);
     }
+
+    modes.push(`<button class="mode-card m-survival" data-mode="survival" type="button">
+      <i>♾️</i><span><b>Sobrevivência</b><small>${survivalSub}</small></span>
+    </button>`);
 
     if (features.tournament) {
       modes.push(`<button class="mode-card m-champ" data-mode="championship" type="button">
@@ -1051,12 +1075,9 @@
     overlay.querySelectorAll('[data-mode]').forEach(button => {
       button.onclick = () => {
         const mode = button.dataset.mode;
-        if (mode === 'story-reset') {
-          A.story.reset(gameId);
-          start({ mode: 'story' });
-        } else {
-          start({ mode });
-        }
+        if (mode === 'new') startNewGame();
+        else if (mode === 'continue') showDifficulty('story');
+        else showDifficulty(mode);
       };
     });
     overlay.querySelectorAll('[data-hub]').forEach(button => {
@@ -1069,18 +1090,93 @@
     });
   }
 
-  function showInfoPanel(kind) {
+  /* Passo de dificuldade antes de qualquer partida. A escolha é persistida
+     na configuração do jogo, então vale também para o modo Sobrevivência. */
+  function showDifficulty(mode, extra) {
+    overlay.hidden = false;
+    const config = A.getGameConfig(gameId);
+    const current = config.difficulty || 'normal';
+    const label = mode === 'quick' ? 'Novo jogo' : modeName(mode);
+    const options = [
+      ['easy', '🌱', 'Fácil', 'Mais devagar, com ajuda extra.'],
+      ['normal', '⚖️', 'Normal', 'Experiência padrão.'],
+      ['hard', '🔥', 'Difícil', 'Mais rápido e sem ajuda.']
+    ];
+    overlay.innerHTML = `
+      <div class="box hub">
+        <div class="hub-head">
+          <div class="bigico">${meta.icon}</div>
+          <div class="hub-title">
+            <span class="hub-cat">${meta.name}</span>
+            <h2>Escolha a dificuldade</h2>
+          </div>
+          <a class="hub-home" href="index.html" aria-label="Voltar para todos os jogos">✕</a>
+        </div>
+        <p>${label} · a dificuldade fica salva nos Ajustes deste jogo.</p>
+        <div class="hub-label">Dificuldade</div>
+        <div class="hub-modes">
+          ${options.map(([value, icon, title, desc]) => `
+            <button class="mode-card ${value === current ? 'pri' : ''}" data-diff="${value}" type="button">
+              <i>${icon}</i><span><b>${title}</b><small>${desc}</small></span>
+            </button>`).join('')}
+        </div>
+        <div class="ov-actions">
+          <button class="btn ghost" id="diffBack" type="button">← Voltar</button>
+        </div>
+      </div>`;
+
+    overlay.querySelectorAll('[data-diff]').forEach(button => {
+      button.onclick = () => {
+        const difficulty = button.dataset.diff;
+        A.setGameConfig(gameId, { difficulty });
+        A.sfx('click');
+        start(Object.assign({ mode }, extra || {}));
+      };
+    });
+    const back = $('diffBack');
+    if (back) back.onclick = showStart;
+  }
+
+  /* "Novo jogo" em campanha pede confirmação se já existe progresso salvo. */
+  function startNewGame() {
+    if (!storyGame) {
+      showDifficulty('quick');
+      return;
+    }
+    const progress = A.story.get(gameId);
+    const hasSaved = progress && !progress.completed && progress.level > 1;
+    if (hasSaved) {
+      confirmLeave({
+        icon: '🔄',
+        tag: 'NOVO JOGO',
+        title: 'Começar da fase 1?',
+        text: 'O progresso salvo da fase ' + progress.level + ' será substituído. Para manter, use Continuar.',
+        stay: 'Manter progresso',
+        go: 'Começar do zero',
+        onGo: () => showDifficulty('story', { resetStory: true })
+      });
+    } else {
+      showDifficulty('story', { resetStory: true });
+    }
+  }
+
+  function showInfoPanel(kind, scope = 'normal') {
     overlay.hidden = false;
     const entries = A.gameHistory.get(gameId);
-    const best = A.store.get('best:' + gameId, null);
+    const survival = kind === 'ranking' && scope === 'survival';
+    const best = A.store.get('best:' + gameId + (survival ? ':survival' : ''), null);
     const title = kind === 'ranking' ? '🏅 Ranking' : '🕘 Histórico';
     let body = '';
 
     if (kind === 'ranking') {
-      const rank = A.ranking.list(gameId);
+      const rank = A.ranking.list(gameId, scope);
       const hasYou = rank.rows.some(row => row.you);
       const bestText = best == null ? '–' : A.rankText(gameId, best);
       body = `
+        <div class="hub-tabs">
+          <button type="button" class="hub-tab ${scope === 'normal' ? 'on' : ''}" data-rank-scope="normal">Normal</button>
+          <button type="button" class="hub-tab ${scope === 'survival' ? 'on' : ''}" data-rank-scope="survival">Sobrevivência</button>
+        </div>
         <div class="hub-name">
           <label for="rankName"><span>Seu nome no ranking</span>
             <input id="rankName" type="text" maxlength="14" placeholder="Escolha um nome…"
@@ -1088,7 +1184,7 @@
           </label>
           <button class="gb pri" id="rankNameSave" type="button">Salvar</button>
         </div>
-        <div class="hub-record"><span>Recorde salvo</span><b>${bestText}</b></div>
+        <div class="hub-record"><span>${survival ? 'Recorde de sobrevivência' : 'Recorde salvo'}</span><b>${bestText}</b></div>
         <div class="hub-rank-list">
           ${rank.rows.map((row, index) => `
             <div class="hub-row ${row.you ? 'you' : ''} ${row.place <= 3 ? 'top' + row.place : ''}" style="--i:${index}">
@@ -1097,11 +1193,13 @@
               <small class="pscore">${row.text}</small>
             </div>`).join('')}
         </div>
-        <p class="rank-note">${!rank.hasName
-          ? 'Escolha um nome para aparecer no ranking. Os adversários marcados como META são simulados pelo jogo.'
-          : hasYou
-            ? 'Seu nome aparece no ranking de todos os jogos. As METAs são simuladas — não são jogadores reais.'
-            : 'Nome salvo! Jogue uma partida para entrar no ranking. As METAs são simuladas.'}</p>`;
+        <p class="rank-note">${survival
+          ? 'O ranking de sobrevivência é separado e não altera o progresso da campanha. As METAs são simuladas.'
+          : !rank.hasName
+            ? 'Escolha um nome para aparecer no ranking. Os adversários marcados como META são simulados pelo jogo.'
+            : hasYou
+              ? 'Seu nome aparece no ranking de todos os jogos. As METAs são simuladas — não são jogadores reais.'
+              : 'Nome salvo! Jogue uma partida para entrar no ranking. As METAs são simuladas.'}</p>`;
     } else {
       body = entries.length
         ? entries.map(entry => `
@@ -1144,6 +1242,10 @@
       });
     }
 
+    overlay.querySelectorAll('[data-rank-scope]').forEach(button => {
+      button.onclick = () => showInfoPanel('ranking', button.dataset.rankScope);
+    });
+
     $('hubBack').onclick = showStart;
     const clear = $('hubClear');
     if (clear) clear.onclick = () => {
@@ -1159,6 +1261,7 @@
   function showOver(message, score, newBest, best) {
     overlay.hidden = false;
     const story = lastStart.mode === 'story';
+    const survival = lastStart.mode === 'survival';
     const econ = A.economy && A.economy.isEnabled(gameId) ? A.economy.currency(gameId) : null;
     const gain = econ ? A.economy.lastGain(gameId) : 0;
     const balance = econ ? A.economy.balance(gameId) : 0;
@@ -1177,7 +1280,7 @@
         ${newBest ? '<span class="badge">NOVO RECORDE!</span>' : ''}
         <h2>${message}</h2>
         <div class="sc">${score}</div>
-        <p>Recorde: ${best == null ? '–' : best}</p>
+        <p>${survival ? 'Recorde de sobrevivência' : 'Recorde'}: ${best == null ? '–' : best}</p>
         ${econHTML}
         <div class="ov-actions">
           <button class="btn" id="again" type="button">↻ ${story ? 'Repetir fase' : 'Jogar de novo'}</button>
@@ -1305,6 +1408,12 @@
     if (session.mode === 'championship') config.tournament = true;
     if (session.mode === 'duo') config.players = 2;
 
+    /* Sobrevivência é uma fase única, sem save de campanha. Jogos que já têm
+       dificuldade própria não recebem o multiplicador global de ritmo. */
+    const survival = session.mode === 'survival';
+    const nativeDifficulty = !!(A.features[gameId] && A.features[gameId].difficulty);
+    const diffScale = nativeDifficulty ? 1 : ({ easy: 0.88, normal: 1, hard: 1.12 }[config.difficulty] || 1);
+
     loadGameScript().then(() => {
       if (kit) kit.destroy();
 
@@ -1342,6 +1451,8 @@
         config,
         story: session.mode === 'story',
         mode: session.mode,
+        survival,
+        diffScale,
         phaseGate: showPhaseGate,
         onRevive: () => start({ revive: true }),
         setScore: hud.setScore,

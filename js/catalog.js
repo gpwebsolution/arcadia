@@ -39,10 +39,10 @@ Arcadia.cats = {
   const catalogRows = [
 
     /* ------------------------------- ARCADE ------------------------------- */
-    ['snake',      'Cobrinha',              'arcade',    '🐍', 'Coma frutas e cresça em uma campanha de 40 fases.', 'Setas / WASD ou deslize o dedo.', 'arcade1'],
+    ['snake',      'Cobrinha',              'arcade',    '🐍', 'Coma maçãs, desvie de caçadores e derrote chefes em 40 fases.', 'Setas / WASD ou deslize o dedo. E usa o ímã.', 'arcade1'],
     ['pong',       'Pong',                  'arcade',    '🏓', 'Vença a IA no clássico duelo de raquetes.', 'Mouse, toque ou setas ↑ ↓.', 'arcade1'],
     ['breakout',   'Quebra-Tijolos',        'arcade',    '🧱', 'Destrua tijolos em 40 fases com padrões e tijolos resistentes.', 'Mouse / setas. Clique ou Espaço lança a bola.', 'arcade1'],
-    ['flappy',     'Pássaro Saltitante',    'arcade',    '🐤', 'Passe entre os canos em 40 fases com vãos cada vez menores.', 'Clique, toque ou Espaço para bater as asas.', 'arcade1'],
+    ['flappy',     'Pássaro Saltitante',    'arcade',    '🐤', 'Voe entre canos, colete penas e derrote o Corvo Rei em 40 fases.', 'Clique, toque ou Espaço para bater as asas. E usa o vento a favor.', 'arcade1'],
     ['invaders',   'Invasores do Espaço',   'arcade',    '👽', 'Defenda a Terra em 40 fases de ondas alienígenas.', 'Setas movem, Espaço atira (ou mouse/toque).', 'arcade1'],
     ['asteroids',  'Asteroides',            'arcade',    '☄️', 'Estilhace rochas espaciais em 40 fases.', '← → giram, ↑ acelera, Espaço atira.', 'arcade1'],
     ['dino',       'Dino Corredor',         'arcade',    '🦖', 'Corra e desvie em 40 fases com metas de distância.', 'Espaço / ↑ / toque pula, ↓ abaixa.', 'arcade1'],
@@ -120,7 +120,7 @@ Arcadia.cats = {
     ['coinflip',   'Cara ou Coroa',         'cartas',    '🪙', 'Quantas vezes seguidas você acerta a moeda?', 'Escolha cara ou coroa.', 'cards'],
     ['roulette',   'Roleta',                'cartas',    '🎡', 'Roleta europeia de verdade: gire a roda e aposte na cor, par ou número.', 'Escolha a ficha, toque nas casas para apostar e gire a roda.', 'cards'],
     ['dados',      'Dados Poker',           'cartas',    '🎲', 'Role 5 dados em 3D e monte a melhor combinação.', 'Role, toque nos dados para segurar e escolha a categoria.', 'cards'],
-    ['solitaire',  'Paciência (Klondike)',  'cartas',    '🃏', 'Monte as quatro fundações em uma campanha de 40 fases.', 'Toque na carta e depois no destino. Z desfaz e R reinicia a fase.', 'cards', 'images/gpweb.png'],
+    ['solitaire',  'Paciência (Klondike)',  'cartas',    '🃏', 'Monte as quatro fundações em uma campanha de 40 fases.', 'Toque na carta e depois no destino. Z desfaz e R reinicia a fase.', 'cards', 'images/capa.png'],
 
     /* --------------------------- ESPORTES & CORRIDA ----------------------- */
     ['football',   'Futebol de Campo',       'esportes',  '⚽', 'Estádio animado, goleiros com defesa e chute carregado. 1P, 2P ou campeonato.', 'WASD move o J1; setas movem o J2. Segure Espaço/Enter para carregar o chute. Shift corre.', 'sports'],
@@ -142,10 +142,10 @@ Arcadia.cats = {
    o objetivo, os controles, a pontuação e quando a partida termina.
    ============================================================================= */
 Arcadia.rules = {
-  snake: 'Coma as frutas para crescer e ganhar pontos. Não bata nas paredes nem no próprio corpo. A campanha tem 40 fases: cada uma exige mais frutas, começa com uma cobra maior e acelera o ritmo.',
+  snake: 'Objetivo: coma maçãs e cumpra a meta da fase sem bater nas paredes, nas pedras, no caçador, no chefe ou no próprio corpo. · Controles: setas/WASD, deslize na tela ou botões; E usa o ímã. · Campanha: a cada bloco de 5 fases entra um elemento novo (pedras, caçador, portais, maçã podre) e a cada 10 há um chefe; maçãs douradas ferem o chefe. · Pontuação: maçã 10, dourada 25, chefe 150; a Noite Estrelada dobra os pontos. · Fim: bater em obstáculo ou inimigo encerra a tentativa; o escudo absorve uma batida por fase.',
   pong: 'Marque pontos fazendo a bola passar pela raquete adversária. A primeira raquete a atingir a meta de pontos vence. No modo 2 jogadores, o jogador 1 usa W/S e o jogador 2 usa ↑/↓.',
   breakout: 'Rebata a bola com a raquete para destruir todos os tijolos. Você tem 3 vidas por fase; cada fase adiciona fileiras, padrões e, mais adiante, tijolos que precisam de dois acertos. Complete as 40 fases para vencer a campanha.',
-  flappy: 'Passe entre os canos sem encostar neles. Cada cano ultrapassado conta para a meta da fase. A campanha tem 40 fases, com vãos menores, mais velocidade e metas maiores. Um toque no cano, no chão ou no teto encerra a tentativa.',
+  flappy: 'Objetivo: atravesse os canos e cumpra a meta da fase sem encostar neles, no chão ou no teto. · Controles: toque/Espaço bate as asas; E usa o Vento a Favor. · Campanha: a cada bloco de 5 fases entra um elemento novo (penas douradas, correntes de ar, canos móveis) e a cada 10 há o Corvo Rei; atravesse o vão do chefe para feri-lo. · Pontuação: cano 1, pena 5, chefe 10; Voo Noturno dobra e Turbo triplica. · Fim: encostar em cano, projétil ou chefe encerra a tentativa; o escudo absorve uma batida por fase.',
   invaders: 'Destrua todas as naves de cada fase antes que elas desçam. Você tem 3 vidas e ganha uma vida extra ao limpar algumas fases. As 40 fases trazem formações diferentes, naves resistentes e tiros mais frequentes.',
   asteroids: 'Gire e acelere a nave para desviar das rochas e destruí-las com tiros. Pedras grandes se dividem em menores. A campanha tem 40 fases com mais rochas e fragmentos; as 3 vidas são restauradas a cada fase.',
   dino: 'Pule os cactos e abaixe-se para passar pelos pássaros. Cada fase tem uma meta de distância e fica mais rápida. Complete as 40 fases da campanha sem bater; a pontuação soma a distância de todas as fases.',
@@ -221,6 +221,8 @@ Arcadia.rules = {
 /* Recursos extras de configuração disponíveis em cada jogo.
    O player monta a aba de configurações a partir daqui. */
 Arcadia.features = {
+  snake:     { difficulty: true },
+  flappy:    { difficulty: true },
   pong:      { players: true, difficulty: true, target: true },
   tron:      { players: true },
   tictactoe: { players: true, difficulty: true },
@@ -278,7 +280,7 @@ Arcadia.rankFormat = {
    recorde, os rivais são gerados em torno dele; estas faixas cobrem o caso
    de alguém abrir o ranking antes de jogar. */
 Arcadia.rankRanges = {
-  snake: [80, 1600], pong: [3, 11], breakout: [150, 2600], flappy: [5, 80],
+  snake: [80, 1600], pong: [3, 11], breakout: [150, 2600], flappy: [5, 300],
   invaders: [200, 2400], asteroids: [200, 2400], dino: [300, 5000],
   tetris: [10, 120], frogger: [50, 500], cardodge: [300, 5000],
   stack: [10, 90], catcher: [20, 120], doodle: [300, 6000], copter: [50, 600],

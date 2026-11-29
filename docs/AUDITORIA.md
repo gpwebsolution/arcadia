@@ -14,16 +14,35 @@ migração e pilotos (`tools/verify.mjs`).
 | Migração de estado antigo (`arc:econ:*`) sem perda | **ok** |
 | Pilotos Cobrinha/Pássaro/Paciência: tutorial, loja, compra, confirmação | **ok** |
 | Jogo com `localStorage` bloqueado | **ok** (memória da aba) |
+| Cobrinha da Fase 2 (níveis 1/6/10/11/16/21/40 + modo calmo) | **ok** (`npm run snake`) |
 
 Reproduzir:
 
 ```bash
-cd tools && npm install && npm run smoke && npm run verify
+cd tools && npm install && npm run smoke && npm run verify && npm run snake
 ```
 
 O que **não** foi testado nesta fase: aparelho celular real, Safari/Firefox,
 áudio audível, 60 fps medido no painel de Performance, Lighthouse e
 jogabilidade completa dos 74 jogos. Esses itens estão no `PLANO.md`.
+
+### Atualização da Fase 2 (Cobrinha)
+
+A Cobrinha deixou de ser apenas um piloto de loja/tutorial: a campanha agora
+introduz pedras, caçador, portais, maçã podre, maçãs douradas e chefes a cada
+10 fases, com biomas e metas alternadas. A causa do “travando a tela” continua
+sendo as imagens gigantes do commit `a62e446` (corrigidas). O risco de
+regressão agora inclui o estado adaptativo `arc:snake:fails`, que é local e
+não afeta recordes, moedas ou outros jogos.
+
+### Atualização da Fase 2 (Pássaro Saltitante)
+
+O Pássaro também deixou de ser um piloto raso: a campanha ganhou cinco biomas,
+penas douradas, correntes de ar, canos móveis e o Corvo Rei a cada 10 fases,
+além de sobrevivência infinita e ajuda adaptativa. O teste `npm run flappy`
+cobre os blocos de mecânica e o manifesto. O risco novo é local
+(`arc:flappy:fails`/`arc:flappy:seen`) e não toca moedas, recordes ou campanha
+de outros jogos.
 
 ## 2. Mapa de módulos
 
@@ -116,6 +135,15 @@ teste manual na Fase 2.
 - Loja da Paciência recalibrada para a duração real das partidas.
 - Descrições de desafios deixaram de dizer “hoje” quando a métrica é total.
 
+## 6.1 Fluxo de modos e dificuldade (2026-11-28)
+
+- Toda partida passa por modo (Novo jogo / Continuar / Sobrevivência) e depois
+  por dificuldade (Fácil / Normal / Difícil). A escolha fica em `arc:cfg:<id>`.
+- Sobrevivência é uma fase única, não grava campanha e usa
+  `arc:best:<id>:survival`; o ranking normal filtra partidas de sobrevivência.
+- A Cobrinha ganhou dificuldade nativa e sobrevivência com crescimento contínuo.
+- `npm run snake` cobre modo, dificuldade persistida e recorde separado.
+
 ## 7. Riscos de regressão
 
 - **API compartilhada `K`**: `K.shop`, `K.bump`, `K.actionButton` são novos.
@@ -126,5 +154,10 @@ teste manual na Fase 2.
 - **Catálogo**: `catalogRows` continua sendo lido por portal/player. Migrar
   para manifesto completo sem manter o fallback quebraria os 71 jogos restantes.
 - **Ranking**: o rótulo META depende de `row.bot`; qualquer novo ranking precisa
-  manter a distinção entre bot e jogador.
+  manter a distinção entre bot e jogador. O ranking normal agora exclui
+  `mode === 'survival'`; a visão Sobrevivência usa a chave de recorde própria.
+- **Modos/dificuldade**: `A.campaign` trata `mode === 'survival'` como uma fase
+  sem save; jogos que usam `C.advance`/`C.finish` precisam continuar checando
+  `C.last`. O fallback de dificuldade global escala `dt` apenas em jogos sem
+  `A.features[id].difficulty`.
 - **Imagens**: manter o orçamento (logo ≤ 80 KB, ícone ≤ 20 KB, capas ≤ 40 KB).

@@ -16,12 +16,17 @@ Registrados durante a Fase 0/1 para não entrar de surpresa no meio de uma fase.
 
 ## Jogabilidade
 
-- Aprofundar os 10 carro-chefe da Fase 2.
+- Aprofundar os 10 carro-chefe da Fase 2. **Cobrinha concluída**; próximos:
+  Pássaro Saltitante, Dino Corredor, Quebra-Tijolos, Blocos Caindo, Come-Come,
+  Invasores do Espaço, 2048, Sudoku e Termo.
 - Novos jogos de esportes, cartas/tabuleiro e categorias Estratégia/Ocioso.
-- Dificuldade adaptativa leve após derrotas repetidas.
-- Chefes/fases especiais a cada 10 fases.
+- Dificuldade adaptativa leve após derrotas repetidas (já na Cobrinha).
+- Fluxo de Novo jogo / Continuar / Sobrevivência e escolha de dificuldade antes
+  da partida: **concluído**; falta integração profunda nos jogos de passo fixo.
+- Chefes/fases especiais a cada 10 fases (já na Cobrinha).
 - Revisar `powerups.js` e sua relação com `economy.js` (itens antigos e
   renascimento) para evitar dois sistemas concorrentes.
+- Capas 16:9/1:1 da Cobrinha e teste manual em celular real.
 
 ## Técnico
 
