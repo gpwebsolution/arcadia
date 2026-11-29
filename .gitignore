@@ -1,0 +1,8 @@
+# Dependências e artefatos das ferramentas de desenvolvimento (não publicados)
+tools/node_modules/
+tools/report-smoke.json
+tools/report-verify.json
+
+# Sistema
+.DS_Store
+Thumbs.db
