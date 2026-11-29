@@ -14,7 +14,13 @@ const A = Arcadia;
 // Cobrinha: 40 fases com metas de frutas, mais velocidade e corpo inicial maior.
 A.register('snake', K => {
   K.canvas(480, 480); const { g, R, T } = K, N = 20, S = 24, C = A.campaign(K, 40);
-  let s, d, nd, f, t = 0, sp, need, got;
+  const skin = K.shop.equipped('skin') || 'default';
+  const modo = K.shop.equipped('modo');
+  const cenario = K.shop.equipped('cenario');
+  const hasMagnet = K.shop.owns('ima');
+  const hasShield = K.shop.owns('escudo');
+  const mult = modo === 'modo-noturno' ? 2 : 1;
+  let s, d, nd, f, t = 0, sp, need, got, shield, magnetT = 0, magnetUsed = false;
   const place = () => { do f = { x: A.rand(0, N - 1), y: A.rand(0, N - 1) }; while (s.some(p => p.x == f.x && p.y == f.y)); };
   const build = () => {
     const n = 3 + Math.min(4, Math.floor((C.level - 1) / 8));
@@ -22,31 +28,71 @@ A.register('snake', K => {
     d = { x: 1, y: 0 }; nd = d; t = 0; got = 0;
     sp = Math.max(.055, .15 - C.level * .0023);
     need = 3 + Math.floor((C.level - 1) / 3);
+    shield = hasShield; magnetT = 0; magnetUsed = false;
     place();
+  };
+  const collect = () => {
+    K.addScore(10 * mult); K.bump('frutas');
+    K.burst(f.x * S + 12, f.y * S + 12, '#ff4d6d', 14, 3); A.sfx('coin');
+    if (++got >= need) {
+      if (C.last) { C.finish('Campanha completa! 🏆'); return true; }
+      C.advance('Meta maior e mais velocidade', build); return true;
+    }
+    place(); return false;
+  };
+  const useMagnet = () => {
+    if (!hasMagnet || magnetUsed || !s) return;
+    magnetUsed = true; magnetT = 5; A.sfx('click');
+    K.burst(s[0].x * S + 12, s[0].y * S + 12, '#ffd23f', 18, 3);
   };
   build(); K.pad('arrows'); K.swipe();
   K.onKey(c => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[c]; if (m && !(m[0] == -d.x && m[1] == -d.y)) nd = { x: m[0], y: m[1] }; });
+  K.onKey(c => { if (c === 'KeyE') useMagnet(); });
+  if (hasMagnet) K.actionButton('🧲', useMagnet, 'Ímã de Frutas (E)');
   K.loop(dt => {
-    t += dt;
+    t += dt; if (magnetT > 0) magnetT = Math.max(0, magnetT - dt);
     if (t > sp) {
       t = 0; d = nd; const h = { x: s[0].x + d.x, y: s[0].y + d.y };
-      if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || s.some(p => p.x == h.x && p.y == h.y)) return K.over('Fase ' + C.level + '/40');
-      s.unshift(h);
-      if (h.x == f.x && h.y == f.y) {
-        K.addScore(10); K.burst(f.x * S + 12, f.y * S + 12, '#ff4d6d', 14, 3); A.sfx('coin');
-        if (++got >= need) {
-          if (C.last) return C.finish('Campanha completa! 🏆');
-          C.advance('Meta maior e mais velocidade', build); return;
+      if (modo === 'modo-jardim') { h.x = (h.x + N) % N; h.y = (h.y + N) % N; }
+      if (h.x < 0 || h.y < 0 || h.x >= N || h.y >= N || s.some(p => p.x == h.x && p.y == h.y)) {
+        if (shield) {
+          /* O escudo absorve a batida e desvia para a primeira direção livre,
+             sem inverter para cima do próprio corpo. */
+          shield = false; s.pop();
+          const options = [[0, -1], [0, 1], [-1, 0], [1, 0]].filter(m => {
+            const nx = s[0].x + m[0], ny = s[0].y + m[1];
+            return nx >= 0 && ny >= 0 && nx < N && ny < N && !s.some(p => p.x == nx && p.y == ny);
+          });
+          if (!options.length) return K.over('Fase ' + C.level + '/40');
+          d = { x: options[0][0], y: options[0][1] }; nd = d;
+          K.burst(s[0].x * S + 12, s[0].y * S + 12, '#00e0b8', 18, 3); K.shake(120); A.sfx('hit');
+          return;
         }
-        place();
-      } else s.pop();
+        return K.over('Fase ' + C.level + '/40');
+      }
+      s.unshift(h);
+      if (h.x == f.x && h.y == f.y) { if (collect()) return; } else s.pop();
+      if (magnetT > 0 && s[0]) {
+        const dx = Math.sign(s[0].x - f.x), dy = Math.sign(s[0].y - f.y);
+        if (dx && (!dy || Math.abs(s[0].x - f.x) >= Math.abs(s[0].y - f.y))) f.x += dx;
+        else if (dy) f.y += dy;
+        if (f.x === s[0].x && f.y === s[0].y && collect()) return;
+      }
     }
-    R(0, 0, 480, 480, '#0b1020');
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if ((i + j) % 2) R(i * S, j * S, S, S, '#0e1428');
+    R(0, 0, 480, 480, cenario === 'cenario-outono' ? '#2a1608' : '#0b1020');
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if ((i + j) % 2) R(i * S, j * S, S, S, cenario === 'cenario-outono' ? '#3a2110' : '#0e1428');
     K.C(f.x * S + 12, f.y * S + 12, 9, '#ff4d6d');
-    s.forEach((p, i) => { g.fillStyle = i ? `hsl(${150 - i * 2},80%,${55 - Math.min(i, 20)}%)` : '#b8ffcf'; g.beginPath(); g.roundRect(p.x * S + 1, p.y * S + 1, S - 2, S - 2, 7); g.fill(); });
+    s.forEach((p, i) => {
+      if (skin === 'skin-neon') g.fillStyle = `hsl(${100 - i * 1.5},100%,${62 - Math.min(i, 20) * 1.2}%)`;
+      else if (skin === 'skin-royal') g.fillStyle = i ? `hsl(${45 - Math.min(i, 20) * .8},85%,${60 - Math.min(i, 20)}%)` : '#fff3b0';
+      else g.fillStyle = i ? `hsl(${150 - i * 2},80%,${55 - Math.min(i, 20)}%)` : '#b8ffcf';
+      g.beginPath(); g.roundRect(p.x * S + 1, p.y * S + 1, S - 2, S - 2, 7); g.fill();
+    });
+    if (skin === 'skin-royal') T('👑', s[0].x * S + 12, s[0].y * S + 10, 12, '#fff');
     T('FASE ' + C.level + '/40', 74, 18, 13, '#9aa0c8');
     T('🍎 ' + got + '/' + need, 406, 18, 13, '#ff9f9f');
+    if (hasShield) T(shield ? '🛡️' : '·', 238, 18, 13, '#9aa0c8');
+    if (hasMagnet) T(magnetUsed ? '🧲 usado' : 'E 🧲', 74, 456, 11, '#9aa0c8');
   });
 });
 
@@ -167,38 +213,85 @@ A.register('breakout', K => {
 // Passaro Saltitante: campanha de 40 fases com meta de canos e vãos menores.
 A.register('flappy', K => {
   K.canvas(360, 560); const { R, T, g } = K, C = A.campaign(K, 40);
+  const skin = K.shop.equipped('skin') || 'default';
+  const modo = K.shop.equipped('modo');
+  const cenario = K.shop.equipped('cenario');
+  const hasShield = K.shop.owns('escudo-penas');
+  const hasWind = K.shop.owns('vento');
+  const turbo = modo === 'modo-turbo';
+  const mult = modo === 'modo-noite' ? 2 : turbo ? 3 : 1;
   let y = 250, v = 0, pipes = [], t = 0, started = false, rot = 0, got = 0, need = 0, gh = 70, sp = 2.6;
+  let shield = hasShield, windT = 0, windUsed = false;
   const build = () => {
     y = 250; v = 0; pipes = []; t = 0; started = false; rot = 0; got = 0;
     need = 2 + Math.floor((C.level - 1) / 4);
     gh = 72 - Math.min(20, C.level * .5);
-    sp = 2.5 + C.level * .035;
+    sp = (2.5 + C.level * .035) * (turbo ? 1.35 : 1);
+    shield = hasShield; windT = 0; windUsed = false;
   };
   const flap = () => { v = -7.2; started = true; A.sfx('step'); };
-  build(); K.on(K.cv, 'pointerdown', flap); K.onKey(c => { if (c == 'Space' || c == 'ArrowUp') flap(); }); K.pad('a');
-  K.loop(() => {
+  const useWind = () => {
+    if (!hasWind || windUsed) return;
+    windUsed = true; windT = 4; A.sfx('click');
+    K.burst(80, y, '#d9f7ff', 16, 3);
+  };
+  build(); K.on(K.cv, 'pointerdown', flap);
+  K.onKey(c => { if (c == 'Space' || c == 'ArrowUp') flap(); });
+  K.onKey(c => { if (c === 'KeyE') useWind(); });
+  K.pad('a');
+  if (hasWind) K.actionButton('🪶', useWind, 'Vento a Favor (E)');
+  K.loop(dt => {
+    if (windT > 0) windT = Math.max(0, windT - dt);
     if (started) {
-      v += .42; y += v; rot = A.clamp(v * .06, -.55, 1.1); t++;
+      v += windT > 0 ? .22 : .42; y += v; rot = A.clamp(v * .06, -.55, 1.1); t++;
       if (t % Math.max(58, 92 - C.level) == 1) pipes.push({ x: 370, gap: A.rand(100 + gh, 460 - gh), ok: 0 });
     } else { y = 250 + Math.sin(Date.now() / 200) * 8; rot = 0; }
     pipes.forEach(p => p.x -= sp); pipes = pipes.filter(p => p.x > -70);
     for (const p of pipes) {
       if (!p.ok && p.x + 56 < 80) {
-        p.ok = 1; K.addScore(1); K.burst(80, y, '#ffd23f', 9, 2); A.sfx('coin');
+        p.ok = 1; K.addScore(1 * mult); K.bump('canos');
+        K.burst(80, y, '#ffd23f', 9, 2); A.sfx('coin');
         if (++got >= need) {
-          if (C.last) return C.finish('Campanha completa! 🏆');
+          if (C.last) { C.finish('Campanha completa! 🏆'); return; }
           C.advance('Vãos menores e mais velocidade', build); return;
         }
       }
-      if (100 > p.x && 68 < p.x + 56 && (y - 12 < p.gap - gh || y + 12 > p.gap + gh)) return K.over('Fase ' + C.level + '/40');
+      if (100 > p.x && 68 < p.x + 56 && (y - 12 < p.gap - gh || y + 12 > p.gap + gh)) {
+        if (shield) {
+          shield = false; p.x = -999; K.burst(90, y, '#00e0b8', 20, 4);
+          K.shake(140); A.sfx('hit');
+        } else return K.over('Fase ' + C.level + '/40');
+      }
     }
     if (y > 548 || y < -20) return K.over('Fase ' + C.level + '/40');
-    R(0, 0, 360, 560, '#4ec0ca'); R(0, 520, 360, 40, '#ded895'); R(0, 520, 360, 6, '#73bf2e');
+    const night = modo === 'modo-noite';
+    R(0, 0, 360, 560, night ? '#0b1020' : cenario === 'cenario-nuvens' ? '#8fd8ff' : '#4ec0ca');
+    if (cenario === 'cenario-nuvens') {
+      g.globalAlpha = .8;
+      [[40, 120, 26], [250, 90, 20], [180, 210, 32], [300, 300, 24]].forEach(([cx, cy, r]) => {
+        K.C(cx, cy, r, '#fff'); K.C(cx + r * .9, cy + 4, r * .75, '#fff'); K.C(cx - r * .9, cy + 5, r * .65, '#fff');
+      });
+      g.globalAlpha = 1;
+    }
+    if (night) {
+      g.fillStyle = 'rgba(255,255,255,.75)';
+      for (let i = 0; i < 24; i++) g.fillRect((i * 97) % 360, (i * 53) % 360, 2, 2);
+    }
+    R(0, 520, 360, 40, night ? '#1a2035' : '#ded895'); R(0, 520, 360, 6, '#73bf2e');
     pipes.forEach(p => { R(p.x, 0, 56, p.gap - gh, '#73bf2e'); R(p.x - 4, p.gap - gh - 20, 64, 20, '#558c22'); R(p.x, p.gap + gh, 56, 450, '#73bf2e'); R(p.x - 4, p.gap + gh, 64, 20, '#558c22'); });
-    g.save(); g.translate(80, y); g.rotate(rot); K.C(0, 0, 14, '#ffd23f'); K.C(6, -4, 4, '#fff'); R(8, 2, 12, 5, '#ff7b3a'); g.restore();
+    const bird = skin === 'skin-fenix' ? '#ff6b2c' : skin === 'skin-robo' ? '#7fb3ff' : '#ffd23f';
+    const eye = skin === 'skin-robo' ? '#00e0b8' : '#fff';
+    const beak = skin === 'skin-robo' ? '#ffd23f' : '#ff7b3a';
+    if (skin === 'skin-fenix') { g.globalAlpha = .35; K.C(66, y - 5, 10, '#ff9f43'); K.C(56, y + 3, 7, '#ffd23f'); g.globalAlpha = 1; }
+    g.save(); g.translate(80, y); g.rotate(rot);
+    K.C(0, 0, 14, bird); K.C(6, -4, 4, eye); R(8, 2, 12, 5, beak);
+    if (skin === 'skin-robo') R(-10, -4, 8, 3, '#00e0b8');
+    g.restore();
     T(String(K.score), 180, 70, 54, '#fff');
     T('Fase ' + C.level + '/40', 60, 24, 13, '#fff');
     T('Meta ' + got + '/' + need, 292, 24, 13, '#fff');
+    if (hasShield) T(shield ? '🛡️' : '·', 334, 48, 12, '#fff');
+    if (hasWind) T(windUsed ? '🪶 usado' : 'E 🪶', 60, 540, 10, '#fff');
     if (!started) T('Toque para voar', 180, 330, 22, '#fff');
   });
 });

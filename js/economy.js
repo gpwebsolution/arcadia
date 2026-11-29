@@ -94,6 +94,15 @@
   const meta = id => (A.catalog || []).find(game => game.id === id) || { id, name: id, icon: '🎮', cat: 'arcade' };
 
   function currency(id) {
+    const manifest = A.manifestFor && A.manifestFor(id);
+    if (manifest && manifest.loja && manifest.loja.moeda) {
+      const moeda = manifest.loja.moeda;
+      return {
+        name: moeda.nome,
+        icon: moeda.icone,
+        accent: moeda.cor || 'hsl(' + (A.hue ? A.hue(id) : 260) + ' 85% 62%)'
+      };
+    }
     const custom = CURRENCY[id];
     if (custom) return custom;
     const m = meta(id);
@@ -111,13 +120,98 @@
 
   function read(id) {
     const saved = store.get(PREFIX + id, null);
-    const base = { coins: 0, earned: 0, plays: 0, best: null, owned: ['default'], theme: 'default', claims: [], upgrades: [] };
+    const base = {
+      versao: 2,
+      coins: 0,
+      earned: 0,
+      plays: 0,
+      best: null,
+      owned: ['default'],
+      theme: 'default',
+      claims: [],
+      upgrades: [],
+      items: [],
+      equipped: {},
+      achievements: [],
+      metrics: {},
+      daily: { date: '', plays: 0, wins: 0, claimed: false, streak: 0, lastClaim: '' }
+    };
     if (!saved || typeof saved !== 'object') return base;
     return Object.assign(base, saved, {
       owned: Array.isArray(saved.owned) && saved.owned.length ? saved.owned : ['default'],
       claims: Array.isArray(saved.claims) ? saved.claims : [],
-      upgrades: Array.isArray(saved.upgrades) ? saved.upgrades : []
+      upgrades: Array.isArray(saved.upgrades) ? saved.upgrades : [],
+      items: Array.isArray(saved.items) ? saved.items : [],
+      achievements: Array.isArray(saved.achievements) ? saved.achievements : [],
+      equipped: saved.equipped && typeof saved.equipped === 'object' ? saved.equipped : {},
+      metrics: saved.metrics && typeof saved.metrics === 'object' ? saved.metrics : {},
+      daily: Object.assign(
+        { date: '', plays: 0, wins: 0, claimed: false, streak: 0, lastClaim: '' },
+        saved.daily && typeof saved.daily === 'object' ? saved.daily : {}
+      )
     });
+  }
+
+  /* ---------------------------------------------------------------------------
+     LOJA PRÓPRIA DO JOGO (manifesto)
+     --------------------------------------------------------------------------- */
+  function manifestFor(id) {
+    return A.manifestFor ? A.manifestFor(id) : null;
+  }
+
+  function shopFor(id) {
+    const manifest = manifestFor(id);
+    return manifest && manifest.loja ? manifest.loja : null;
+  }
+
+  function gameItems(id) {
+    const shop = shopFor(id);
+    return shop && Array.isArray(shop.itens) ? shop.itens : [];
+  }
+
+  function gameItem(id, itemId) {
+    return gameItems(id).find(item => item.id === itemId) || null;
+  }
+
+  function owns(id, itemId) {
+    return read(id).items.includes(itemId);
+  }
+
+  function equipped(id, type) {
+    const state = read(id);
+    if (state.equipped && state.equipped[type]) return state.equipped[type];
+    if (type === 'tema' && id === 'solitaire') return currentThemeId(id);
+    return null;
+  }
+
+  function equip(id, type, itemId) {
+    const state = read(id);
+    state.equipped[type] = itemId;
+    write(id, state);
+    if (type === 'tema' && id === 'solitaire') store.set('sol:deck', itemId);
+    applyTheme(id);
+    refresh(id);
+    return { ok: true, msg: 'Item equipado!' };
+  }
+
+  function buyItem(id, itemId) {
+    const item = gameItem(id, itemId);
+    if (!item) return { ok: false, msg: 'Item inválido.' };
+    if (owns(id, itemId)) {
+      return equip(id, item.tipo, itemId);
+    }
+    if (!spend(id, item.custo)) return { ok: false, msg: 'Moedas insuficientes.' };
+    const state = read(id);
+    state.items = state.items.concat(itemId);
+    if (item.tipo === 'skin' || item.tipo === 'modo' || item.tipo === 'cenario' || item.tipo === 'tema') {
+      state.equipped[item.tipo] = itemId;
+    }
+    write(id, state);
+    if (item.tipo === 'tema' && id === 'solitaire') store.set('sol:deck', itemId);
+    A.sfx && A.sfx('win');
+    applyTheme(id);
+    refresh(id);
+    return { ok: true, msg: item.nome + ' desbloqueado!' };
   }
 
   function upgradeBonus(id) {
@@ -206,9 +300,12 @@
     if (!isEnabled(id)) return;
     const state = read(id);
     state.plays += 1;
+    dailyState(state);
+    const unlocked = checkAchievements(id, state);
     write(id, state);
     lastGains[id] = 0;
     refresh(id);
+    unlocked.forEach(achievement => flash('🏅 ' + achievement.nome + ' desbloqueada!', true));
   }
 
   function award(id, info) {
@@ -233,14 +330,140 @@
     } else {
       state.best = Math.max(state.best || 0, score);
     }
+    const daily = dailyState(state);
+    daily.plays = (daily.plays || 0) + 1;
+    if (newBest) {
+      state.metrics.recorde = (state.metrics.recorde || 0) + 1;
+      daily.wins = (daily.wins || 0) + 1;
+    }
+    const unlocked = checkAchievements(id, state);
     write(id, state);
     lastGains[id] = coins;
     refresh(id);
+    unlocked.forEach(achievement => flash('🏅 ' + achievement.nome + ' desbloqueada!', true));
     flash('+' + coins + ' ' + currencyName(id) + ' por jogar', true);
     return coins;
   }
 
   function lastGain(id) { return Number(lastGains[id]) || 0; }
+
+  /* ---------------------------------------------------------------------------
+     MÉTRICAS, CONQUISTAS E DESAFIO DIÁRIO
+     --------------------------------------------------------------------------- */
+  const todayKey = () => {
+    const now = new Date();
+    return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' +
+      String(now.getDate()).padStart(2, '0');
+  };
+
+  function dailyState(state) {
+    const today = todayKey();
+    if (state.daily.date !== today) {
+      state.daily = {
+        date: today,
+        plays: 0,
+        wins: 0,
+        claimed: false,
+        streak: state.daily.streak || 0,
+        lastClaim: state.daily.lastClaim || ''
+      };
+    }
+    return state.daily;
+  }
+
+  function metricValue(id, state, metric) {
+    if (metric === 'fase') {
+      const story = A.story ? A.story.get(id) : null;
+      return story ? story.level : 1;
+    }
+    if (metric === 'recorde') return state.metrics.recorde || 0;
+    if (metric === 'plays') return state.plays || 0;
+    if (metric === 'earned') return state.earned || 0;
+    return Number(state.metrics[metric]) || 0;
+  }
+
+  function checkAchievements(id, state) {
+    const manifest = manifestFor(id);
+    if (!manifest || !Array.isArray(manifest.conquistas)) return [];
+    const unlocked = [];
+    manifest.conquistas.forEach(achievement => {
+      if (state.achievements.includes(achievement.id)) return;
+      if (metricValue(id, state, achievement.metrica) >= achievement.alvo) {
+        state.achievements.push(achievement.id);
+        unlocked.push(achievement);
+      }
+    });
+    return unlocked;
+  }
+
+  function bump(id, metric, amount) {
+    if (!isEnabled(id)) return 0;
+    const state = read(id);
+    const delta = Number(amount == null ? 1 : amount) || 0;
+    state.metrics[metric] = (Number(state.metrics[metric]) || 0) + delta;
+    const unlocked = checkAchievements(id, state);
+    write(id, state);
+    refresh(id);
+    unlocked.forEach(achievement => flash('🏅 ' + achievement.nome + ' desbloqueada!', true));
+    return state.metrics[metric];
+  }
+
+  function dailyChallenge(id) {
+    const state = read(id);
+    dailyState(state);
+    const target = 2;
+    const value = Math.min(target, state.daily.plays || 0);
+    return {
+      id: 'daily',
+      titulo: 'Partida do dia',
+      desc: 'Conclua 2 partidas hoje neste jogo.',
+      recompensa: 40,
+      alvo: target,
+      valor: value,
+      concluido: value >= target,
+      resgatado: state.daily.claimed,
+      streak: state.daily.streak || 0
+    };
+  }
+
+  function claimDaily(id) {
+    const state = read(id);
+    const daily = dailyState(state);
+    const challenge = dailyChallenge(id);
+    if (daily.claimed) return { ok: false, msg: 'Recompensa de hoje já resgatada.' };
+    if (!challenge.concluido) return { ok: false, msg: 'Ainda falta progresso no desafio de hoje.' };
+
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yKey = yesterday.getFullYear() + '-' + String(yesterday.getMonth() + 1).padStart(2, '0') + '-' +
+      String(yesterday.getDate()).padStart(2, '0');
+    daily.streak = daily.lastClaim === yKey ? (daily.streak || 0) + 1 : 1;
+    daily.lastClaim = daily.date;
+    daily.claimed = true;
+    state.coins += challenge.recompensa;
+    state.earned += challenge.recompensa;
+    write(id, state);
+    A.sfx && A.sfx('win');
+    refresh(id);
+    return { ok: true, msg: 'Desafio do dia resgatado: +' + challenge.recompensa + ' ' + currencyName(id) };
+  }
+
+  function manifestChallenges(id) {
+    const manifest = manifestFor(id);
+    if (manifest && Array.isArray(manifest.desafios) && manifest.desafios.length) {
+      return manifest.desafios.map(challenge => ({
+        id: challenge.id,
+        title: challenge.titulo,
+        desc: challenge.desc,
+        metric: challenge.metrica,
+        target: challenge.alvo,
+        reward: challenge.recompensa,
+        icon: '🎯',
+        custom: true
+      }));
+    }
+    return CHALLENGES;
+  }
 
   /* ---------------------------------------------------------------------------
      LOJA / DESAFIOS
@@ -302,11 +525,11 @@
   }
 
   function claim(id, challengeId) {
-    const challenge = CHALLENGES.find(entry => entry.id === challengeId);
+    const challenge = manifestChallenges(id).find(entry => entry.id === challengeId);
     if (!challenge) return { ok: false, msg: 'Desafio inválido.' };
     const state = read(id);
     if (state.claims.includes(challengeId)) return { ok: false, msg: 'Recompensa já resgatada.' };
-    const value = Number(state[challenge.metric]) || 0;
+    const value = metricValue(id, state, challenge.metric);
     if (value < challenge.target) return { ok: false, msg: 'Ainda falta progresso.' };
     state.claims = state.claims.concat(challengeId);
     state.coins += challenge.reward;
@@ -337,6 +560,28 @@
   let modal = null;
   let modalGame = null;
   let modalTab = 'shop';
+  let pendingBuy = null;
+  let pendingTimer = 0;
+
+  /* Itens caros pedem um segundo toque para confirmar. O estado fica só na
+     memória: fechar a loja ou trocar de aba cancela a confirmação. */
+  function askConfirm(key, cost) {
+    if (cost < 300) return false;
+    if (pendingBuy === key) {
+      pendingBuy = null;
+      clearTimeout(pendingTimer);
+      return false;
+    }
+    pendingBuy = key;
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(() => { pendingBuy = null; render(); }, 4000);
+    return true;
+  }
+
+  function clearPending() {
+    pendingBuy = null;
+    clearTimeout(pendingTimer);
+  }
 
   function ensureModal() {
     if (modal) return modal;
@@ -354,6 +599,7 @@
         '<div class="pw-tabs" role="tablist">' +
           '<button type="button" data-etab="shop" class="on">🛒 Loja</button>' +
           '<button type="button" data-etab="quests">🏆 Desafios</button>' +
+          '<button type="button" data-etab="achievements">🏅 Conquistas</button>' +
         '</div>' +
         '<div class="pw-body" data-econ-body></div>' +
       '</div>';
@@ -361,7 +607,7 @@
     modal.addEventListener('click', event => { if (event.target === modal) close(); });
     modal.querySelector('.pw-x').onclick = close;
     modal.querySelectorAll('[data-etab]').forEach(button => {
-      button.onclick = () => { modalTab = button.dataset.etab; render(); };
+      button.onclick = () => { modalTab = button.dataset.etab; clearPending(); render(); };
     });
     return modal;
   }
@@ -370,6 +616,7 @@
     if (!isEnabled(id)) return;
     modalGame = id;
     modalTab = tab === 'quests' ? 'quests' : 'shop';
+    clearPending();
     ensureModal();
     modal.hidden = false;
     document.body.classList.add('pw-open');
@@ -379,6 +626,7 @@
 
   function close() {
     if (!modal) return;
+    clearPending();
     modal.hidden = true;
     document.body.classList.remove('pw-open');
   }
@@ -402,39 +650,108 @@
     modal.querySelectorAll('[data-etab]').forEach(button => button.classList.toggle('on', button.dataset.etab === modalTab));
 
     const body = modal.querySelector('[data-econ-body]');
+    const customShop = shopFor(id);
+
     if (modalTab === 'shop') {
-      const upgradeHTML = UPGRADES.map(upgrade => {
+      const typeIcons = { skin: '🎨', habilidade: '⚡', modo: '🎮', cenario: '🖼️', tema: '🃏', consumivel: '📦' };
+      const typeNames = { skin: 'Visual', habilidade: 'Habilidade', modo: 'Modo', cenario: 'Cenário', tema: 'Tema', consumivel: 'Consumível' };
+      const customHTML = customShop ? customShop.itens.map(item => {
+        const isOwned = state.items.includes(item.id);
+        const isOn = state.equipped[item.tipo] === item.id;
+        const typeName = typeNames[item.tipo] || 'Item';
+        const key = 'item:' + item.id;
+        const missing = Math.max(0, item.custo - state.coins);
+        const confirming = pendingBuy === key;
+        const action = isOwned
+          ? (item.tipo === 'habilidade'
+              ? '<button class="pw-use" type="button" disabled>Comprada</button>'
+              : '<button class="pw-use" type="button" data-equip-item="' + item.id + '" data-item-type="' + item.tipo + '"' + (isOn ? ' disabled' : '') + '>' + (isOn ? 'Em uso' : 'Usar') + '</button>')
+          : missing
+            ? '<button class="pw-buy pw-locked" type="button" disabled>Faltam ' + missing + '</button>'
+            : '<button class="pw-buy' + (confirming ? ' pw-confirm' : '') + '" type="button" data-buy-item="' + item.id + '">' +
+              (confirming ? 'Confirmar? ' : '') + item.custo + ' ' + cur.icon + '</button>';
+        const icon = item.preview
+          ? '<span class="pw-item-ico preview" style="background:' + item.preview + '">' + (typeIcons[item.tipo] || '✦') + '</span>'
+          : '<span class="pw-item-ico">' + (typeIcons[item.tipo] || '✦') + '</span>';
+        return '<div class="pw-item' + (isOn ? ' pw-item-on' : '') + '">' +
+          icon +
+          '<div class="pw-item-copy"><b>' + item.nome + ' <em>' + typeName + '</em></b>' +
+          '<small>' + item.desc + '</small></div>' +
+          '<div class="pw-item-side">' + action + '</div></div>';
+      }).join('') : '';
+
+      const showUpgrades = !customShop;
+      const showThemes = !customShop || id === 'solitaire' || state.owned.length > 1;
+
+      const upgradeHTML = showUpgrades ? UPGRADES.map(upgrade => {
         const isOwned = state.upgrades.includes(upgrade.id);
         const locked = upgrade.requires && !state.upgrades.includes(upgrade.requires);
         const requirement = locked ? ' Requer ' + (UPGRADES.find(entry => entry.id === upgrade.requires) || {}).name + '.' : '';
+        const key = 'upgrade:' + upgrade.id;
+        const missing = Math.max(0, upgrade.cost - state.coins);
+        const confirming = pendingBuy === key;
         const action = isOwned
           ? '<button class="pw-use" type="button" disabled>Ativa</button>'
-          : '<button class="pw-buy" type="button" data-upgrade="' + upgrade.id + '"' + (locked ? ' disabled' : '') + '>' + upgrade.cost + ' ' + cur.icon + '</button>';
+          : locked
+            ? '<button class="pw-buy pw-locked" type="button" disabled>Bloqueada</button>'
+            : missing
+              ? '<button class="pw-buy pw-locked" type="button" disabled>Faltam ' + missing + '</button>'
+              : '<button class="pw-buy' + (confirming ? ' pw-confirm' : '') + '" type="button" data-upgrade="' + upgrade.id + '">' +
+                (confirming ? 'Confirmar? ' : '') + upgrade.cost + ' ' + cur.icon + '</button>';
         return '<div class="pw-item pw-upg' + (isOwned ? ' pw-item-on' : '') + '">' +
           '<span class="pw-item-ico">' + upgrade.icon + '</span>' +
           '<div class="pw-item-copy"><b>' + upgrade.name + (isOwned ? ' <em>ATIVA</em>' : '') + '</b>' +
           '<small>' + upgrade.desc + requirement + '</small></div>' +
           '<div class="pw-item-side">' + action + '</div></div>';
-      }).join('');
-      const themeHTML = themes.map(theme => {
+      }).join('') : '';
+
+      const themeHTML = showThemes ? themes.map(theme => {
         const isOwned = owned.includes(theme.id);
         const isOn = selected === theme.id;
         const mini = theme.deck
           ? '<span class="deck-mini" style="--face:' + theme.deck.face + ';--back:' + theme.deck.back + '"><i></i></span>'
           : '<span class="econ-swatch" style="--a:' + theme.a + ';--b:' + theme.b + ';--c:' + theme.accent + '"></span>';
+        const key = 'theme:' + theme.id;
+        const missing = Math.max(0, theme.cost - state.coins);
+        const confirming = pendingBuy === key;
         const action = isOwned
           ? '<button class="pw-use" type="button" data-use="' + theme.id + '"' + (isOn ? ' disabled' : '') + '>' + (isOn ? 'Em uso' : 'Usar') + '</button>'
-          : '<button class="pw-buy" type="button" data-buy="' + theme.id + '">' + theme.cost + ' ' + cur.icon + '</button>';
+          : missing
+            ? '<button class="pw-buy pw-locked" type="button" disabled>Faltam ' + missing + '</button>'
+            : '<button class="pw-buy' + (confirming ? ' pw-confirm' : '') + '" type="button" data-buy="' + theme.id + '">' +
+              (confirming ? 'Confirmar? ' : '') + theme.cost + ' ' + cur.icon + '</button>';
         return '<div class="pw-item' + (isOn ? ' pw-item-on' : '') + '">' +
           '<span class="pw-item-ico">' + mini + '</span>' +
           '<div class="pw-item-copy"><b>' + theme.name + (isOn ? ' <em>ATIVO</em>' : '') + '</b>' +
           '<small>' + (theme.desc || 'Tema visual do jogo.') + '</small></div>' +
           '<div class="pw-item-side">' + action + '</div></div>';
-      }).join('');
-      body.innerHTML = '<div class="pw-sub">Melhorias permanentes</div>' + upgradeHTML +
-        '<div class="pw-sub">Temas e baralhos</div>' + themeHTML;
+      }).join('') : '';
+
+      body.innerHTML =
+        (customHTML ? '<div class="pw-sub">Loja exclusiva · ' + cur.name + '</div>' + customHTML : '') +
+        (upgradeHTML ? '<div class="pw-sub">Melhorias permanentes</div>' + upgradeHTML : '') +
+        (themeHTML ? '<div class="pw-sub">' + (id === 'solitaire' ? 'Baralhos' : 'Temas') + '</div>' + themeHTML : '');
+
+      body.querySelectorAll('[data-buy-item]').forEach(button => {
+        button.onclick = () => {
+          const item = customShop && customShop.itens.find(entry => entry.id === button.dataset.buyItem);
+          if (item && askConfirm('item:' + item.id, item.custo)) return render();
+          const result = buyItem(id, button.dataset.buyItem);
+          flash(result.msg, result.ok);
+          render();
+        };
+      });
+      body.querySelectorAll('[data-equip-item]').forEach(button => {
+        button.onclick = () => {
+          const result = equip(id, button.dataset.itemType, button.dataset.equipItem);
+          flash(result.msg, result.ok);
+          render();
+        };
+      });
       body.querySelectorAll('[data-upgrade]').forEach(button => {
         button.onclick = () => {
+          const upgrade = UPGRADES.find(entry => entry.id === button.dataset.upgrade);
+          if (upgrade && askConfirm('upgrade:' + upgrade.id, upgrade.cost)) return render();
           const result = buyUpgrade(id, button.dataset.upgrade);
           flash(result.msg, result.ok);
           render();
@@ -442,6 +759,8 @@
       });
       body.querySelectorAll('[data-buy]').forEach(button => {
         button.onclick = () => {
+          const theme = themes.find(entry => entry.id === button.dataset.buy);
+          if (theme && askConfirm('theme:' + theme.id, theme.cost)) return render();
           const result = buyTheme(id, button.dataset.buy);
           flash(result.msg, result.ok);
           if (result.ok) applyTheme(id);
@@ -451,14 +770,40 @@
       body.querySelectorAll('[data-use]').forEach(button => {
         button.onclick = () => { selectTheme(id, button.dataset.use); render(); };
       });
+    } else if (modalTab === 'achievements') {
+      const manifest = manifestFor(id);
+      const list = manifest && Array.isArray(manifest.conquistas) ? manifest.conquistas : [];
+      body.innerHTML = list.length
+        ? '<div class="pw-sub">Selos deste jogo</div>' + list.map(achievement => {
+            const done = state.achievements.includes(achievement.id);
+            return '<div class="pw-item' + (done ? ' pw-item-on' : '') + '">' +
+              '<span class="pw-item-ico">' + (done ? '🏅' : '🔒') + '</span>' +
+              '<div class="pw-item-copy"><b>' + achievement.nome + '</b>' +
+              '<small>' + achievement.desc + '</small></div>' +
+              '<div class="pw-item-side"><span class="pw-use" style="border:0;background:none">' +
+              (done ? 'Conquistado' : 'Em andamento') + '</span></div></div>';
+          }).join('')
+        : '<div class="pw-empty"><b>Sem conquistas por aqui</b>Este jogo ainda não tem selos próprios.</div>';
     } else {
-      body.innerHTML = CHALLENGES.map(challenge => {
-        const value = Math.min(challenge.target, Number(state[challenge.metric]) || 0);
+      const daily = dailyChallenge(id);
+      const dailyHTML = '<div class="pw-quest' + (daily.resgatado ? ' done' : '') + '">' +
+        '<span class="pw-q-ico">📅</span>' +
+        '<div class="pw-q-copy"><b>Desafio do dia</b>' +
+        '<small>' + daily.desc + ' · sequência ' + daily.streak + ' dia' + (daily.streak === 1 ? '' : 's') + '</small>' +
+        '<span class="pw-q-bar"><i style="width:' + Math.round(daily.valor / daily.alvo * 100) + '%"></i></span>' +
+        '<em>' + daily.valor + '/' + daily.alvo + ' · recompensa ' + daily.recompensa + ' ' + currencyIcon(id) + '</em></div>' +
+        (daily.resgatado
+          ? '<button class="pw-claim" type="button" disabled>✓</button>'
+          : '<button class="pw-claim" type="button" data-claim-daily="1"' + (daily.concluido ? '' : ' disabled') + '>Resgatar</button>') +
+        '</div>';
+
+      const listHTML = manifestChallenges(id).map(challenge => {
+        const value = Math.min(challenge.target, metricValue(id, state, challenge.metric));
         const percent = Math.round(value / challenge.target * 100);
         const claimed = state.claims.includes(challenge.id);
         const done = value >= challenge.target;
         return '<div class="pw-quest' + (claimed ? ' done' : '') + '">' +
-          '<span class="pw-q-ico">' + challenge.icon + '</span>' +
+          '<span class="pw-q-ico">' + (challenge.icon || '🎯') + '</span>' +
           '<div class="pw-q-copy"><b>' + challenge.title + '</b>' +
           '<small>' + challenge.desc + '</small>' +
           '<span class="pw-q-bar"><i style="width:' + percent + '%"></i></span>' +
@@ -468,9 +813,18 @@
             : '<button class="pw-claim" type="button" data-claim="' + challenge.id + '"' + (done ? '' : ' disabled') + '>Resgatar</button>') +
           '</div>';
       }).join('');
+
+      body.innerHTML = dailyHTML + listHTML;
       body.querySelectorAll('[data-claim]').forEach(button => {
         button.onclick = () => {
           const result = claim(id, button.dataset.claim);
+          flash(result.msg, result.ok);
+          render();
+        };
+      });
+      body.querySelectorAll('[data-claim-daily]').forEach(button => {
+        button.onclick = () => {
+          const result = claimDaily(id);
           flash(result.msg, result.ok);
           render();
         };
@@ -528,6 +882,16 @@
     buyUpgrade,
     selectTheme,
     claim,
+    claimDaily,
+    dailyChallenge,
+    bump,
+    owns,
+    equipped,
+    equip,
+    gameItems,
+    gameItem,
+    buyItem,
+    read,
     open,
     close,
     mount,

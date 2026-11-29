@@ -480,6 +480,13 @@ A.register('dados', K => {
 
 A.register('solitaire', K => {
   K.low = true; K.fmt = n => n + ' mov.';
+  const hasRebuy = K.shop.owns('reembaralho');
+  const hasUndo = K.shop.owns('desfazer');
+  const modo = K.shop.equipped('modo');
+  const vegas = modo === 'modo-vegas';
+  const zen = modo === 'modo-zen';
+  const classic = modo === 'modo-classico';
+  const cenario = K.shop.equipped('cenario');
   const RED = new Set(['♥', '♦']);
   const SUITS = ['♠', '♥', '♦', '♣'];
   const TIER = ['Aprendiz', 'Clássico', 'Desafio', 'Especialista', 'Mestre'];
@@ -525,6 +532,7 @@ A.register('solitaire', K => {
   let hint = null, hintTimer = 0, dealFx = false, flash = null, suppressClick = false, drag = null;
 
   const sol = A.el('div', 'sol', null, K.root);
+  if (cenario === 'cenario-veludo') sol.classList.add('velvet');
   function applyTheme(deck) {
     sol.dataset.deck = deck.id;
     sol.style.setProperty('--card-bg', deck.face);
@@ -569,7 +577,7 @@ A.register('solitaire', K => {
   });
   const pushUndo = () => {
     undoStack.push(snapshot());
-    if (undoStack.length > 240) undoStack.shift();
+    if (undoStack.length > (hasUndo ? 400 : 240)) undoStack.shift();
     undoBtn.disabled = false;
   };
   const cardEl = c => {
@@ -589,8 +597,9 @@ A.register('solitaire', K => {
   };
   const upd = () => {
     const L = CAMPAIGN[level];
-    const passText = L.passes == null ? 'reembaralhe ∞' : 'reembaralhe ' + L.passes;
-    info.innerHTML = `<b>Fase ${level + 1}/40</b> · ${TIER[L.tier]} · compre ${L.draw} · ${passText} · <b>${moves}</b> mov. · 🪙 <b class="sol-coin">${A.economy ? A.economy.balance('solitaire') : 0}</b>`;
+    const passText = passesLeft == null ? 'reembaralhe ∞' : 'reembaralhe ' + passesLeft;
+    const extras = [hasRebuy ? '+2 ↻' : '', hasUndo ? '↶400' : '', classic ? 'Clássica' : '', vegas ? 'Vegas' : '', zen ? 'Zen' : ''].filter(Boolean).join(' · ');
+    info.innerHTML = `<b>Fase ${level + 1}/40</b> · ${TIER[L.tier]} · compre ${drawCount} · ${passText}${extras ? ' · ' + extras : ''} · <b>${moves}</b> mov. · 🪙 <b class="sol-coin">${A.economy ? A.economy.balance('solitaire') : 0}</b>`;
     K.setScore(baseMoves + moves);
   };
   const canRun = (col, index) => {
@@ -739,9 +748,10 @@ A.register('solitaire', K => {
   function checkWin() {
     if (!found.every(pile => pile.length === 13)) return false;
     busy = true; won = true; sel = null;
-    const reward = 14 + (level + 2) * 2;
+    const reward = (14 + (level + 2) * 2) * (vegas ? 2 : 1);
     baseMoves += moves; moves = 0;
     if (K.story) A.story.set('solitaire', Math.min(40, level + 2), level === CAMPAIGN.length - 1);
+    K.bump('fases');
     if (A.economy) A.economy.earn('solitaire', reward);
     sol.classList.add('won');
     render();
@@ -861,7 +871,9 @@ A.register('solitaire', K => {
     if (drag) return;
     level = Math.max(0, Math.min(CAMPAIGN.length - 1, Number(nextLevel) || 0));
     const L = CAMPAIGN[level];
-    drawCount = L.draw; passesLeft = L.passes;
+    drawCount = vegas ? 3 : classic ? 1 : L.draw;
+    passesLeft = zen ? null : L.passes;
+    if (hasRebuy && passesLeft != null) passesLeft += 2;
     const deck = shuffled(L.seed);
     tab = [[], [], [], [], [], [], []];
     found = [[], [], [], []];

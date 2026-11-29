@@ -1,7 +1,8 @@
-# 🕹 ARCADIA — portal de 70+ jogos (HTML + CSS + JS puro)
+# 🕹 ARCADIA — portal de 74 jogos (HTML + CSS + JS puro)
 
 Sem login, sem build, sem dependências. Funciona direto no **GitHub Pages**.
-Recordes, favoritos e "recentes" ficam salvos no `localStorage` do navegador.
+Recordes, favoritos, "recentes" e o progresso de cada jogo ficam salvos no
+`localStorage` do navegador.
 
 ## ⭐ Destaques de estúdio
 - **Futebol de Campo** — estádio com torcida animada, gramado listrado, goleiros
@@ -14,6 +15,20 @@ Recordes, favoritos e "recentes" ficam salvos no `localStorage` do navegador.
 - **Pausa em qualquer jogo** pelo botão ⏸ ou pela tecla `P`.
 - **Ajustes por jogo**: som, volume, vibração, controles de toque, dificuldade,
   duração, voltas, clima do estádio e densidade do trânsito.
+
+## 🧭 Produto (Fase 1)
+- **Tutorial interativo** na primeira partida de cada jogo migrado, com opção de
+  pular e de rever nos Ajustes.
+- **Loja própria por jogo** nos pilotos Cobrinha, Pássaro Saltitante e Paciência:
+  skins, habilidades com recarga, modos de jogo e cenários exclusivos.
+- **Conquistas** e **desafio diário** com sequência de dias, sempre pagos na
+  moeda do jogo jogado.
+- **Rivais do ranking rotulados como META**: são metas simuladas, não jogadores
+  reais.
+- **Exportar/importar progresso** em JSON nos Ajustes (troca de aparelho sem
+  backend).
+- **Persistência versionada** com backup automático antes de migrar; dados
+  antigos nunca são apagados.
 
 ## 🎒 Progressão 100% individual
 - **Não existe carteira, bolsa, loja ou desafios globais do site.** Cada jogo
@@ -64,13 +79,17 @@ images/
   arcadia-logo.png  → logotipo otimizado usado no header e no menu lateral
   arcadia-icon.png  → ícone/favicon gerado a partir do logotipo
 css/style.css       → todo o visual (inclui a seção de navegação avançada)
-js/common.js        → utilidades, som (WebAudio), favoritos, efeitos
+js/common.js        → utilidades, som (WebAudio), favoritos, efeitos e store
 js/catalog.js       → LISTA DE JOGOS (nome, ícone, descrição, controles, arquivo)
+js/manifest.js      → ficha rica por jogo (tutorial, loja, desafios, conquistas)
+js/save.js          → migração versionada, backup e exportar/importar progresso
 js/ui.js            → menu lateral, dock inferior, progresso de scroll e atalhos
 js/portal.js        → lógica da home (filtros, busca e hash da URL)
 js/powerups.js      → itens, inventário, efeitos temporários, loja, desafios e renascimento
 js/economy.js       → carteira/loja/desafios por jogo, temas de mesa e cenário da marca
 js/player.js        → moldura do jogo + "kit" (loop, teclado, toque, canvas, placar)
+docs/               → auditoria, plano, decisões, economia e backlog
+tools/              → testes dev-only (Node/Playwright); não vão para o site
 js/games/
   arcade1.js  arcade2.js  arcade3.js   → 23 jogos de ação (canvas)
   puzzle1.js  puzzle2.js               → 13 puzzles
@@ -109,6 +128,35 @@ Arcadia.register('meujogo', K => {
 
 Recursos do kit `K`: `setScore/addScore`, `over(msg, score, naoSalvar)`, `low=true` (menor pontuação é melhor), `fmt`, `onKey`, `keys`, `dir()`, `pad()` (botões de toque), `swipe()`, `after/every` (timers com limpeza automática), `pos(e)` (coordenadas no canvas).
 
+## Jogos com loja e tutorial próprios
+Os manifestos ficam em `js/manifest.js`. O jogo acessa o que foi comprado pelo
+kit, sem falar com o `localStorage` diretamente:
+
+```js
+const skin = K.shop.equipped('skin');     // id do item equipado
+const temIma = K.shop.owns('ima');        // item comprado?
+K.bump('frutas');                          // alimenta desafios/conquistas
+K.actionButton('🧲', usarIma, 'Ímã (E)'); // botão de habilidade no toque
+```
+
+Ao adicionar um item, declare `loja.moeda` e `loja.itens` no manifesto, use o
+efeito no jogo e registre o balanceamento em `docs/ECONOMIA.md`. Itens de
+gameplay precisam de limite por fase/partida; cosméticos não.
+
+## Testes (desenvolvimento)
+Nada em `tools/` é necessário para o site publicado.
+
+```bash
+cd tools && npm install
+npm run smoke    # home + 74 jogos em Chrome headless
+npm run verify   # catálogo, migração, lojas e tutorial dos pilotos
+```
+
+Detalhes e Lighthouse em `tools/README.md`. Auditoria, plano e decisões ficam
+em `docs/`.
+
 ## Observações
 - O Quiz de Bandeiras usa imagens de `flagcdn.com` (precisa de internet). Os demais jogos funcionam offline.
 - As fontes vêm do Google Fonts; sem internet o site usa fontes do sistema.
+- Se o navegador bloquear o `localStorage`, o jogo continua funcionando na aba
+  com armazenamento em memória e avisa de forma discreta.

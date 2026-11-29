@@ -572,7 +572,40 @@ main{animation:pageIn .5s ease both}
   background:rgba(255,77,109,.1);border:1px solid rgba(255,77,109,.32);color:#ff9db4;transition:.15s;
 }
 .set-danger:hover{background:rgba(255,77,109,.2);color:#fff}
+.set-action{
+  width:100%;margin-top:10px;padding:10px 14px;border-radius:11px;font-weight:700;font-size:13px;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--txt);transition:.15s;
+}
+.set-action:hover{background:rgba(255,255,255,.12)}
 .set-note{font-size:11.5px;line-height:1.45;color:var(--mut);padding:8px 10px;border-radius:10px;background:rgba(0,224,184,.06);border:1px solid rgba(0,224,184,.12);margin-bottom:14px}
+
+/* Tutorial rápido e botão de habilidade */
+.tut-layer{
+  position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;
+  padding:18px;background:rgba(6,8,14,.74);backdrop-filter:blur(6px);
+  opacity:0;transition:opacity .2s;
+}
+.tut-layer.show{opacity:1}
+.tut-card{
+  width:min(420px,100%);padding:22px 20px 18px;text-align:center;border-radius:20px;
+  background:linear-gradient(180deg,#141a28,#0d111b);border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 30px 80px rgba(0,0,0,.6);transform:translateY(10px) scale(.98);transition:.22s;
+}
+.tut-layer.show .tut-card{transform:none}
+.tut-tag{font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--acc2)}
+.tut-ico{font-size:44px;margin:10px 0 4px}
+.tut-card h2{font-size:19px;margin-bottom:8px}
+.tut-card p{font-size:13.5px;line-height:1.55;color:var(--mut);min-height:64px}
+.tut-dots{display:flex;gap:6px;justify-content:center;margin:14px 0}
+.tut-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.18)}
+.tut-dots i.on{background:var(--acc2);box-shadow:0 0 0 3px rgba(0,224,184,.18)}
+.tut-actions{display:flex;gap:8px}
+.tut-actions .btn{flex:1;padding:11px 16px;font-size:14px}
+.tut-actions .btn.ghost{margin-left:0}
+.pb.pb-action{
+  width:auto;min-width:64px;padding:0 14px;font-size:13px;font-weight:800;letter-spacing:.02em;
+  background:linear-gradient(135deg,var(--acc),#a855f7);border:0;
+}
 body.cfg-open{overflow:hidden}
 @media(max-width:560px){
   .cfg-wrap{padding:8px;align-items:end}
@@ -991,6 +1024,7 @@ body.cfg-open{overflow:hidden}
 .hub-row .rank{min-width:24px;text-align:right;font-variant-numeric:tabular-nums}
 .hub-row .pname{font-weight:700}
 .hub-row .pname em{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:6px;font-style:normal;font-size:8.5px;font-weight:900;letter-spacing:.08em;color:#041a16;background:var(--acc2);vertical-align:1px}
+.hub-row .pname em.bot{color:#241600;background:var(--gold)}
 .hub-row .pscore{color:var(--txt);font-size:11.5px;font-weight:700;text-align:right}
 .hub-row.top1{background:linear-gradient(135deg,rgba(255,210,63,.18),rgba(255,255,255,.04));border-color:rgba(255,210,63,.38)}
 .hub-row.top1 .rank{color:#ffd23f}
@@ -1262,6 +1296,7 @@ body.pw-open{overflow:hidden}
   border:1px solid rgba(255,255,255,.1);
   background:linear-gradient(180deg,#141936,#0a0d1c);
   box-shadow:0 40px 100px rgba(0,0,0,.6);
+  touch-action:manipulation;
 }
 .hud{
   background:linear-gradient(90deg,hsl(var(--h) 65% 22%/.85),rgba(17,21,42,.92));
@@ -1481,6 +1516,8 @@ body.pw-open{overflow:hidden}
 }
 .pw-use:hover,.pw-buy:hover,.pw-claim:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(139,92,246,.42)}
 .pw-use:disabled,.pw-buy:disabled,.pw-claim:disabled{opacity:.4;box-shadow:none;cursor:default;transform:none}
+.pw-buy.pw-locked{opacity:.6;background:rgba(255,255,255,.08);color:var(--mut);box-shadow:none}
+.pw-buy.pw-confirm{background:linear-gradient(135deg,#ffb020,#ff6b2c);color:#1a0f00}
 .pw-auto{
   font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;
   color:var(--acc2);padding:5px 8px;border-radius:8px;
@@ -2096,6 +2133,13 @@ body:has(.ov:not([hidden])) .dock{display:none}
   max-width:880px;padding:10px;border-radius:18px;
   background:rgba(0,0,0,.16);border:1px solid rgba(255,255,255,.07);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 18px 40px rgba(0,0,0,.28);
+}
+.sol.velvet{
+  background:
+    radial-gradient(circle at 50% 0%,rgba(255,210,63,.1),transparent 62%),
+    linear-gradient(145deg,#0c3b24,#062015 72%);
+  border-color:rgba(255,210,63,.22);
+  box-shadow:inset 0 1px 0 rgba(255,210,63,.16),0 18px 44px rgba(0,0,0,.4);
 }
 
 /* ------------------------------------------------------------------ ajustes finos */

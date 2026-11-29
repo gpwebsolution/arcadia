@@ -58,7 +58,7 @@
   side.setAttribute('aria-label', 'Menu principal');
   side.innerHTML = `
     <div class="side-head">
-      <a class="side-logo" href="index.html" aria-label="ARCADIA — página inicial"><img src="images/arcadia-logo.png" alt="ARCADIA" width="462" height="320" decoding="async"></a>
+      <a class="side-logo" href="index.html" aria-label="ARCADIA — página inicial"><img src="images/arcadia-logo.png" alt="ARCADIA" width="512" height="512" decoding="async"></a>
       <button class="side-x" type="button" aria-label="Fechar menu">✕</button>
     </div>
     <div class="side-scroll">

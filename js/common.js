@@ -22,24 +22,70 @@
      políticas de privacidade etc.) podem bloquear a API. Todas as chaves ganham
      o prefixo "arc:" para não conflitar com outros sites/páginas.
      --------------------------------------------------------------------------- */
+  /* Memória de emergência: usada quando o localStorage está bloqueado ou cheio
+     (navegação privada, políticas do navegador). O jogo continua funcionando
+     naquela aba, apenas sem persistir ao fechar. */
+  const memory = new Map();
+  let storageWorks = true;
+
+  try {
+    const probe = '__arc_probe__';
+    localStorage.setItem(probe, '1');
+    localStorage.removeItem(probe);
+  } catch (error) {
+    storageWorks = false;
+  }
+
   const store = {
+    /* true quando o navegador permite gravar no localStorage. */
+    get available() { return storageWorks; },
+
     /* Lê e converte o valor em JSON. Se não existir ou der erro, devolve o padrão. */
     get(key, fallback) {
+      let value = null;
       try {
-        const value = localStorage.getItem('arc:' + key);
-        return value === null ? fallback : JSON.parse(value);
+        value = localStorage.getItem('arc:' + key);
+      } catch (error) {
+        value = memory.has(key) ? memory.get(key) : null;
+      }
+      if (value === null) return fallback;
+      try {
+        return JSON.parse(value);
       } catch (error) {
         return fallback;
       }
     },
 
-    /* Grava qualquer valor serializável em JSON. */
+    /* Grava qualquer valor serializável em JSON. Se o localStorage falhar,
+       mantém o valor em memória para não perder a sessão atual. */
     set(key, value) {
+      const serialized = JSON.stringify(value);
       try {
-        localStorage.setItem('arc:' + key, JSON.stringify(value));
+        localStorage.setItem('arc:' + key, serialized);
+        memory.delete(key);
       } catch (error) {
-        /* Se o armazenamento estiver cheio/bloqueado, simplesmente ignoramos. */
+        storageWorks = false;
+        memory.set(key, serialized);
       }
+    },
+
+    /* Remove uma chave (usado por importação/migração). */
+    remove(key) {
+      try { localStorage.removeItem('arc:' + key); } catch (error) {}
+      memory.delete(key);
+    },
+
+    /* Lista as chaves conhecidas (sem o prefixo arc:). Serve para exportar o
+       progresso mesmo quando o localStorage está bloqueado. */
+    keys() {
+      const list = new Set(memory.keys());
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i) || '';
+          if (key.startsWith('arc:')) list.add(key.slice(4));
+        }
+      } catch (error) {}
+      return Array.from(list);
     }
   };
 

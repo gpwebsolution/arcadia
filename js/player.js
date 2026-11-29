@@ -22,9 +22,6 @@
     KeyA: 'ArrowLeft', KeyD: 'ArrowRight', KeyW: 'ArrowUp', KeyS: 'ArrowDown'
   };
 
-  /* Teclas que não devem rolar a página enquanto o jogo está em foco. */
-  const BLOCKED_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
-
   /* ===========================================================================
      CRIAÇÃO DO KIT
      `options` contém:
@@ -76,10 +73,44 @@
       K._off.push(() => target.removeEventListener(eventName, handler, opts));
     };
 
-    /* setTimeout que não dispara se o jogo já terminou. */
+    /* setTimeout que respeita pausa e fim de jogo.
+       Enquanto o jogo estiver pausado (menu, tutorial, aba em segundo plano),
+       o tempo restante é preservado e o callback só dispara ao retomar. */
     K.after = (fn, ms) => {
-      const timer = setTimeout(() => { if (!K.dead) fn(); }, ms);
-      K._t.push(timer);
+      const total = Math.max(0, Number(ms) || 0);
+      let deadline = performance.now() + total;
+      let pausedAt = K.paused ? performance.now() : 0;
+      let timer = 0;
+
+      const schedule = delay => {
+        timer = setTimeout(tick, Math.max(0, delay));
+        K._t.push(timer);
+      };
+
+      const tick = () => {
+        const index = K._t.indexOf(timer);
+        if (index >= 0) K._t.splice(index, 1);
+        if (K.dead) return;
+
+        /* Pausado: apenas verifica de tempos em tempos se pode retomar. */
+        if (K.paused) {
+          if (!pausedAt) pausedAt = performance.now();
+          schedule(100);
+          return;
+        }
+
+        /* Ao retomar, o tempo pausado não conta para o cronômetro. */
+        if (pausedAt) {
+          deadline += performance.now() - pausedAt;
+          pausedAt = 0;
+        }
+
+        const remaining = deadline - performance.now();
+        if (remaining <= 0) { fn(); return; }
+        schedule(remaining);
+      };
+
+      schedule(total);
       return timer;
     };
 
@@ -241,13 +272,14 @@
        K.keys[código] fica 1 enquanto a tecla está segurada.
        ------------------------------------------------------------------------- */
     K.onKey = fn => K.on(window, 'keydown', event => {
-      const code = CANONICAL_KEYS[event.code] || event.code;
-      const tag = (event.target || {}).tagName || '';
+      /* Pausado ou encerrado: o jogo não deve reagir nem bloquear a página. */
+      if (K.dead || K.paused) return;
 
-      /* Evita que setas/espaço rolem a página, exceto quando digitando. */
-      if (BLOCKED_KEYS.has(code) && !/INPUT|TEXTAREA/.test(tag)) {
-        event.preventDefault();
-      }
+      const code = CANONICAL_KEYS[event.code] || event.code;
+
+      /* O bloqueio da rolagem por setas/espaço fica centralizado no player
+         (que só bloqueia enquanto o palco está em foco). Assim, clicar fora
+         da moldura devolve a rolagem normal ao navegador. */
       if (!event.repeat) fn(code, event);
     });
 
@@ -435,6 +467,36 @@
     };
 
     /* -------------------------------------------------------------------------
+       LOJA DO JOGO
+       Acesso somente-leitura aos itens comprados/equipados no jogo atual.
+       ------------------------------------------------------------------------- */
+    K.shop = {
+      owns: itemId => A.economy ? A.economy.owns(options.id, itemId) : false,
+      equipped: type => A.economy ? A.economy.equipped(options.id, type) : null,
+      item: itemId => A.economy ? A.economy.gameItem(options.id, itemId) : null,
+      items: () => A.economy ? A.economy.gameItems(options.id) : []
+    };
+
+    /* Atualiza uma métrica do jogo (frutas, canos, fases...) usada por
+       desafios e conquistas. */
+    K.bump = (metric, amount) => {
+      if (A.economy) A.economy.bump(options.id, metric, amount);
+    };
+
+    /* Botão de habilidade opcional ao lado dos controles de toque. */
+    K.actionButton = (label, handler, title) => {
+      const button = A.el('button', 'pb pb-action', label, options.padHost);
+      button.type = 'button';
+      button.title = title || label;
+      button.setAttribute('aria-label', title || label);
+      button.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        handler();
+      });
+      return button;
+    };
+
+    /* -------------------------------------------------------------------------
        GESTOS DE DESLIZAR
        Converte um swipe em uma tecla de seta. Cada jogo decide se usa.
        ------------------------------------------------------------------------- */
@@ -531,6 +593,7 @@
   /* Regras detalhadas e recursos de configuração disponíveis neste jogo. */
   const rules = A.rules[gameId] || meta.how;
   const features = A.features[gameId] || {};
+  const manifest = A.manifestFor ? A.manifestFor(gameId) : null;
 
   /* ===========================================================================
      ABA DE CONFIGURAÇÕES DO JOGO
@@ -621,6 +684,10 @@
           <span class="set-copy"><b>Recorde salvo</b><small>Guardado apenas neste navegador.</small></span>
           <b class="set-best">${best == null ? '–' : best}</b>
         </div>
+        ${manifest && manifest.tutorial && manifest.tutorial.length ? '<button class="set-action" type="button" id="cfgTutorial">Rever tutorial</button>' : ''}
+        <button class="set-action" type="button" id="cfgExport">Exportar progresso</button>
+        <button class="set-action" type="button" id="cfgImport">Importar progresso</button>
+        <input type="file" id="cfgImportFile" accept="application/json,.json" hidden>
         <button class="set-danger" type="button" id="cfgClearBest">Apagar recorde</button>
         ${storyGame ? '<button class="set-danger" type="button" id="cfgClearStory">Zerar progresso da história</button>' : ''}
       </div>
@@ -677,6 +744,37 @@
       A.story.reset(gameId);
       renderSettings();
       A.sfx('click');
+    };
+
+    const tutorialBtn = $('cfgTutorial');
+    if (tutorialBtn) tutorialBtn.onclick = () => {
+      A.store.set(tutorialKey(), false);
+      closeSettings();
+      start();
+    };
+
+    $('cfgExport').onclick = () => {
+      if (A.save) A.save.baixar();
+      A.sfx('click');
+    };
+
+    $('cfgImport').onclick = () => $('cfgImportFile').click();
+
+    $('cfgImportFile').onchange = event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !A.save) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = A.save.importar(reader.result);
+        if (result.ok) {
+          closeSettings();
+          location.reload();
+        } else {
+          const note = $('cfgNote');
+          if (note) note.textContent = result.msg;
+        }
+      };
+      reader.readAsText(file);
     };
   }
 
@@ -995,15 +1093,15 @@
           ${rank.rows.map((row, index) => `
             <div class="hub-row ${row.you ? 'you' : ''} ${row.place <= 3 ? 'top' + row.place : ''}" style="--i:${index}">
               <b class="rank">${row.place}º</b>
-              <span class="pname">${A.esc(row.name)}${row.you ? '<em>VOCÊ</em>' : ''}</span>
+              <span class="pname">${A.esc(row.name)}${row.you ? '<em>VOCÊ</em>' : row.bot ? '<em class="bot">META</em>' : ''}</span>
               <small class="pscore">${row.text}</small>
             </div>`).join('')}
         </div>
         <p class="rank-note">${!rank.hasName
-          ? 'Escolha um nome para aparecer no ranking e provar que é o melhor.'
+          ? 'Escolha um nome para aparecer no ranking. Os adversários marcados como META são simulados pelo jogo.'
           : hasYou
-            ? 'Seu nome aparece no ranking de todos os jogos. Vença seus rivais para subir!'
-            : 'Nome salvo! Jogue uma partida para entrar no ranking.'}</p>`;
+            ? 'Seu nome aparece no ranking de todos os jogos. As METAs são simuladas — não são jogadores reais.'
+            : 'Nome salvo! Jogue uma partida para entrar no ranking. As METAs são simuladas.'}</p>`;
     } else {
       body = entries.length
         ? entries.map(entry => `
@@ -1118,6 +1216,79 @@
   }
 
   /* ---------------------------------------------------------------------------
+     TUTORIAL INTERATIVO
+     Aparece só na primeira partida de cada jogo (flag arc:tut:<id>). O jogo
+     fica pausado por baixo; cada toque em "Próximo" avança um passo curto.
+     --------------------------------------------------------------------------- */
+  const tutorialKey = () => 'tut:' + gameId;
+
+  function maybeShowTutorial(activeKit) {
+    const steps = manifest && Array.isArray(manifest.tutorial) ? manifest.tutorial : [];
+    if (!steps.length || A.store.get(tutorialKey(), false)) return;
+    if (activeKit) activeKit.paused = true;
+
+    let step = 0;
+    const layer = A.el('div', 'tut-layer');
+    layer.innerHTML = `
+      <div class="tut-card" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+        <span class="tut-tag">TUTORIAL RÁPIDO</span>
+        <div class="tut-ico">${meta.icon}</div>
+        <h2 id="tutTitle">${meta.name}</h2>
+        <p data-tut-text></p>
+        <div class="tut-dots" data-tut-dots></div>
+        <div class="tut-actions">
+          <button class="btn ghost" data-tut-skip type="button">Pular</button>
+          <button class="btn" data-tut-next type="button">Próximo</button>
+        </div>
+      </div>`;
+    document.body.appendChild(layer);
+    requestAnimationFrame(() => layer.classList.add('show'));
+
+    const text = layer.querySelector('[data-tut-text]');
+    const dots = layer.querySelector('[data-tut-dots]');
+    const nextBtn = layer.querySelector('[data-tut-next]');
+
+    function paint() {
+      text.textContent = steps[step];
+      dots.innerHTML = steps.map((_, index) =>
+        '<i class="' + (index === step ? 'on' : '') + '"></i>').join('');
+      nextBtn.textContent = step === steps.length - 1 ? 'Começar' : 'Próximo';
+      A.sfx('click');
+    }
+
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        finish();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        advance();
+      }
+    }
+
+    function finish() {
+      removeEventListener('keydown', onKey, true);
+      A.store.set(tutorialKey(), true);
+      layer.classList.remove('show');
+      setTimeout(() => layer.remove(), 220);
+      if (activeKit && !activeKit.dead) activeKit.paused = false;
+      A.sfx('click');
+    }
+
+    function advance() {
+      step++;
+      if (step >= steps.length) finish();
+      else paint();
+    }
+
+    layer.querySelector('[data-tut-skip]').onclick = finish;
+    nextBtn.onclick = advance;
+    addEventListener('keydown', onKey, true);
+    paint();
+    setTimeout(() => nextBtn.focus({ preventScroll: true }), 60);
+  }
+
+  /* ---------------------------------------------------------------------------
      INÍCIO / REINÍCIO
      Destrói o kit anterior, limpa o palco e cria um novo kit.
      --------------------------------------------------------------------------- */
@@ -1188,6 +1359,7 @@
 
       try {
         A.games[gameId](kit);
+        maybeShowTutorial(kit);
       } catch (error) {
         console.error(error);
         stage.innerHTML = '<p class="msg">Ops! Erro ao iniciar o jogo.</p>';
@@ -1225,6 +1397,7 @@
     kit = null;
     pausedByUser = false;
     pauseBadge = null;
+    stageFocused = false;
     $('pause').textContent = '⏸';
     stage.innerHTML = '';
     padHost.innerHTML = '';

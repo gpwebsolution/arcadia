@@ -1,0 +1,13 @@
+{
+  "name": "arcadia-tools",
+  "private": true,
+  "type": "module",
+  "description": "Ferramentas de desenvolvimento do ARCADIA (n\u00e3o s\u00e3o publicadas no site).",
+  "scripts": {
+    "smoke": "node smoke.mjs",
+    "verify": "node verify.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}

@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <!-- Na página do jogo travamos o zoom por gesto para não atrapalhar o toque nos controles.
-       O menu e os botões continuam acessíveis. -->
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <!-- O zoom continua disponível (acessibilidade). Os controles usam toque
+       direto e não dependem de bloquear o gesto de pinça. -->
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Jogo · ARCADIA</title>
   <meta name="description" content="Jogue grátis no ARCADIA, sem login e sem instalar nada.">
   <link rel="icon" type="image/png" href="images/arcadia-icon.png">
@@ -14,7 +14,7 @@
 </head>
 <body>
   <!-- HEADER FIXO: o menu hambúrguer é injetado por js/ui.js -->
-  <header class="top"><div class="wrap"><a class="logo" href="index.html" aria-label="ARCADIA — página inicial"><img src="images/arcadia-logo.png" alt="ARCADIA" width="462" height="320" decoding="async"></a></div></header>
+  <header class="top"><div class="wrap"><a class="logo" href="index.html" aria-label="ARCADIA — página inicial"><img src="images/arcadia-logo.png" alt="ARCADIA" width="512" height="512" decoding="async"></a></div></header>
 
   <main class="gwrap">
     <!-- Migalhas de pão: voltar para a home + categoria do jogo -->
@@ -66,6 +66,8 @@
   <!-- Ordem importante: catálogo disponível antes do player; ui.js cuida do menu. -->
   <script src="js/common.js"></script>
   <script src="js/catalog.js"></script>
+  <script src="js/manifest.js"></script>
+  <script src="js/save.js"></script>
   <script src="js/economy.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/player.js"></script>
