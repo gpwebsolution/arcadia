@@ -39,13 +39,13 @@ Arcadia.cats = {
   const catalogRows = [
 
     /* ------------------------------- ARCADE ------------------------------- */
-    ['snake',      'Cobrinha',              'arcade',    '🐍', 'Coma maçãs, desvie de caçadores e derrote chefes em 40 fases.', 'Setas / WASD ou deslize o dedo. E usa o ímã.', 'arcade1'],
+    ['snake',      'Cobrinha',              'arcade',    '🐍', 'Coma maçãs, desvie de caçadores e derrote chefes em 40 fases.', 'Setas / WASD ou deslize o dedo. E usa o ímã.', 'snake'],
     ['pong',       'Pong',                  'arcade',    '🏓', 'Vença a IA no clássico duelo de raquetes.', 'Mouse, toque ou setas ↑ ↓.', 'arcade1'],
-    ['breakout',   'Quebra-Tijolos',        'arcade',    '🧱', 'Destrua tijolos em 40 fases com padrões e tijolos resistentes.', 'Mouse / setas. Clique ou Espaço lança a bola.', 'arcade1'],
-    ['flappy',     'Pássaro Saltitante',    'arcade',    '🐤', 'Voe entre canos, colete penas e derrote o Corvo Rei em 40 fases.', 'Clique, toque ou Espaço para bater as asas. E usa o vento a favor.', 'arcade1'],
+    ['breakout',   'Quebra-Tijolos',        'arcade',    '🧱', 'Destrua tijolos em 40 fases com padrões, itens e chefes.', 'Mouse / setas. Clique ou Espaço lança a bola.', 'breakout'],
+    ['flappy',     'Pássaro Saltitante',    'arcade',    '🐤', 'Voe entre canos, colete penas e derrote o Corvo Rei em 40 fases.', 'Clique, toque ou Espaço para bater as asas. E usa o vento a favor.', 'flappy'],
     ['invaders',   'Invasores do Espaço',   'arcade',    '👽', 'Defenda a Terra em 40 fases de ondas alienígenas.', 'Setas movem, Espaço atira (ou mouse/toque).', 'arcade1'],
     ['asteroids',  'Asteroides',            'arcade',    '☄️', 'Estilhace rochas espaciais em 40 fases.', '← → giram, ↑ acelera, Espaço atira.', 'arcade1'],
-    ['dino',       'Dino Corredor',         'arcade',    '🦖', 'Corra e desvie em 40 fases com metas de distância.', 'Espaço / ↑ / toque pula, ↓ abaixa.', 'arcade1'],
+    ['dino',       'Dino Corredor',         'arcade',    '🦖', 'Corra por 40 fases, colete fósseis e derrote o Rex Sombrio.', 'Espaço / ↑ / toque pula, ↓ abaixa. E usa o ímã.', 'dino'],
     ['tetris',     'Blocos Caindo',         'arcade',    '🟦', 'Complete 400 linhas em 40 fases, com queda cada vez mais rápida.', '← → move, ↑ gira, ↓ desce, Espaço derruba.', 'arcade2'],
     ['frogger',    'Sapo na Estrada',       'arcade',    '🐸', 'Atravesse o trânsito em 40 fases com três vidas por fase.', 'Setas ou deslize.', 'arcade2'],
     ['cardodge',   'Corrida Maluca',        'arcade',    '🏎️', 'Desvie dos carros em 40 fases com metas de distância.', 'Setas ← → ou mouse/toque.', 'arcade2'],
@@ -120,7 +120,7 @@ Arcadia.cats = {
     ['coinflip',   'Cara ou Coroa',         'cartas',    '🪙', 'Quantas vezes seguidas você acerta a moeda?', 'Escolha cara ou coroa.', 'cards'],
     ['roulette',   'Roleta',                'cartas',    '🎡', 'Roleta europeia de verdade: gire a roda e aposte na cor, par ou número.', 'Escolha a ficha, toque nas casas para apostar e gire a roda.', 'cards'],
     ['dados',      'Dados Poker',           'cartas',    '🎲', 'Role 5 dados em 3D e monte a melhor combinação.', 'Role, toque nos dados para segurar e escolha a categoria.', 'cards'],
-    ['solitaire',  'Paciência (Klondike)',  'cartas',    '🃏', 'Monte as quatro fundações em uma campanha de 40 fases.', 'Toque na carta e depois no destino. Z desfaz e R reinicia a fase.', 'cards', 'images/capa.png'],
+    ['solitaire',  'Paciência (Klondike)',  'cartas',    '🃏', 'Monte as quatro fundações em uma campanha de 40 fases.', 'Toque na carta e depois no destino. Z desfaz e R reinicia a fase.', 'cards', 'images/capa.webp'],
 
     /* --------------------------- ESPORTES & CORRIDA ----------------------- */
     ['football',   'Futebol de Campo',       'esportes',  '⚽', 'Estádio animado, goleiros com defesa e chute carregado. 1P, 2P ou campeonato.', 'WASD move o J1; setas movem o J2. Segure Espaço/Enter para carregar o chute. Shift corre.', 'sports'],
@@ -144,11 +144,11 @@ Arcadia.cats = {
 Arcadia.rules = {
   snake: 'Objetivo: coma maçãs e cumpra a meta da fase sem bater nas paredes, nas pedras, no caçador, no chefe ou no próprio corpo. · Controles: setas/WASD, deslize na tela ou botões; E usa o ímã. · Campanha: a cada bloco de 5 fases entra um elemento novo (pedras, caçador, portais, maçã podre) e a cada 10 há um chefe; maçãs douradas ferem o chefe. · Pontuação: maçã 10, dourada 25, chefe 150; a Noite Estrelada dobra os pontos. · Fim: bater em obstáculo ou inimigo encerra a tentativa; o escudo absorve uma batida por fase.',
   pong: 'Marque pontos fazendo a bola passar pela raquete adversária. A primeira raquete a atingir a meta de pontos vence. No modo 2 jogadores, o jogador 1 usa W/S e o jogador 2 usa ↑/↓.',
-  breakout: 'Rebata a bola com a raquete para destruir todos os tijolos. Você tem 3 vidas por fase; cada fase adiciona fileiras, padrões e, mais adiante, tijolos que precisam de dois acertos. Complete as 40 fases para vencer a campanha.',
+  breakout: 'Rebata a bola com a raquete e destrua os tijolos. Cada fase tem 3 vidas e pode soltar itens: multibola, raquete larga ou estreita, laser, bola de fogo, câmera lenta e vida extra. A partir da fase 6 entram tijolos resistentes, explosivos, móveis, blindados, indestrutíveis e regenerativos. A cada 10 fases um chefe com núcleo exposto aparece. Use a loja do jogo para comprar rede de segurança, laser inicial, skins e o modo Caos.',
   flappy: 'Objetivo: atravesse os canos e cumpra a meta da fase sem encostar neles, no chão ou no teto. · Controles: toque/Espaço bate as asas; E usa o Vento a Favor. · Campanha: a cada bloco de 5 fases entra um elemento novo (penas douradas, correntes de ar, canos móveis) e a cada 10 há o Corvo Rei; atravesse o vão do chefe para feri-lo. · Pontuação: cano 1, pena 5, chefe 10; Voo Noturno dobra e Turbo triplica. · Fim: encostar em cano, projétil ou chefe encerra a tentativa; o escudo absorve uma batida por fase.',
   invaders: 'Destrua todas as naves de cada fase antes que elas desçam. Você tem 3 vidas e ganha uma vida extra ao limpar algumas fases. As 40 fases trazem formações diferentes, naves resistentes e tiros mais frequentes.',
   asteroids: 'Gire e acelere a nave para desviar das rochas e destruí-las com tiros. Pedras grandes se dividem em menores. A campanha tem 40 fases com mais rochas e fragmentos; as 3 vidas são restauradas a cada fase.',
-  dino: 'Pule os cactos e abaixe-se para passar pelos pássaros. Cada fase tem uma meta de distância e fica mais rápida. Complete as 40 fases da campanha sem bater; a pontuação soma a distância de todas as fases.',
+  dino: 'Objetivo: corra e cumpra a meta da fase sem bater em cactos, aves, pedras, crateras ou meteoros. · Controles: toque/Espaço/↑ pula, ↓ agacha; E usa o Ímã de Fósseis. · Campanha: a cada bloco de 5 fases entra um elemento novo (aves, pedras, crateras, meteoros) e a cada 10 há o Rex Sombrio; corra até ele recuar para vencer. · Pontuação: distância + 25 por fóssil + 50 por trecho do chefe; Noite Estrelada dobra e Turbo triplica. · Fim: bater em obstáculo ou brasa encerra a tentativa; o Escudo Fóssil absorve uma batida por fase.',
   tetris: 'Encaixe as peças para completar linhas horizontais. Linhas completas somem e valem pontos; quanto mais linhas de uma vez, maior o bônus. A campanha tem 40 fases: cada 10 linhas avançam uma fase, e a queda acelera até a fase 40, encerrada ao completar 400 linhas.',
   frogger: 'Atravesse as dez faixas até a grama do topo. Evite carros e caminhões, que ficam mais rápidos e densos a cada fase. Você tem 3 vidas por fase; complete as 40 travessias para vencer.',
   cardodge: 'Desvie dos carros que descem pela rodovia. Cada fase tem uma meta de distância, mais velocidade e mais trânsito. Você tem 3 vidas por fase; complete as 40 fases para vencer a campanha.',
@@ -205,14 +205,14 @@ Arcadia.rules = {
   numbermem: 'Memorize o número que aparece e digite-o quando ele sumir. A cada acerto o número fica maior. Um erro termina a partida.',
   schulte: 'Clique nos números de 1 a 25 na ordem crescente. O tempo corre desde o primeiro clique. Quanto menor o tempo, melhor o recorde.',
   cookie: 'Clique no biscoito para ganhar biscoitos e compre melhorias que produzem automaticamente. O progresso fica salvo no navegador. Deixe o império crescer até onde quiser.',
-  blackjack: 'Chegue o mais perto de 21 sem estourar. Cartas numéricas valem seu número; J, Q e K valem 10; Ás vale 1 ou 11. Você pode Pedir, Parar ou Dobrar. O dealer compra até 17.',
-  war: 'Cada jogador vira uma carta; a maior vence a rodada e leva as duas. Empates iniciam uma guerra com cartas extras. Vença rodadas até acabar o baralho ou a partida.',
-  hilo: 'Adivinhe se a próxima carta será maior ou menor que a atual. Acertos aumentam a sequência e os pontos. Um erro encerra a rodada; cartas iguais podem ser configuradas como empate.',
-  slots: 'Escolha uma ficha e gire os rolos. Três símbolos iguais pagam prêmios; combinações raras pagam mais. As fichas são de mentirinha e o saldo fica salvo no navegador.',
-  pig: 'Role o dado e some os pontos da rodada. Se tirar 1, perde os pontos acumulados na rodada. Guarde antes de arriscar. O primeiro a chegar a 50 vence.',
-  coinflip: 'Escolha cara ou coroa antes de cada giro. Cada acerto aumenta sua sequência. Um erro zera a sequência; o recorde é a maior sequência de acertos.',
-  roulette: 'Escolha uma ficha, aposte em vermelho/preto, par/ímpar ou números e gire a roda. A roleta é europeia, com um único zero. O saldo é fictício e fica salvo no navegador.',
-  dados: 'Role cinco dados e escolha quais segurar. Você tem até 3 rolagens para montar a melhor combinação de pôquer. A categoria escolhida define sua pontuação.',
+  blackjack: 'Objetivo: chegue o mais perto de 21 sem estourar e vença a casa. · Controles: toque em Pedir, Parar ou Dobrar. · Cartas: número vale o número, J/Q/K valem 10 e Ás vale 1 ou 11; a casa compra até 17. · Pontuação: fichas fictícias; blackjack natural paga 2,5×. · Fim: estourar ou perder para a casa encerra a mão; a loja vende dicas e a Mesa Tranquila.',
+  war: 'Objetivo: vencer mais rodadas que a CPU virando cartas. · Controles: toque em Virar Cartas. · Regras: a carta maior vence e o Ás vale 14; empates não dão ponto. · Modos: a Guerra Relâmpago tem menos rodadas e cada vitória vale 2. · Fim: quando o baralho acaba, vence quem tiver mais pontos; a Carta de Reserva anula uma derrota.',
+  hilo: 'Objetivo: acertar se a próxima carta é maior ou menor. · Controles: toque em Maior/Menor ou use ↑ e ↓. · Pontuação: cada acerto vale 10; cartas iguais não pontuam. · Itens: o Seguro Hi-Lo salva um erro e a Carta Congelada troca a carta atual. · Fim: um erro encerra a partida; a Maratona permite 3 erros com pontos reduzidos.',
+  slots: 'Objetivo: girar os rolos e juntar fichas fictícias. · Controles: toque em Girar (10 fichas). · Prêmios: três iguais pagam conforme a tabela; dois iguais devolvem 15. · Loja: gabinetes, histórico e contador de prêmios não alteram as chances. · Fim: use Sair e salvar; o saldo fica no navegador. Simulação, sem dinheiro real.',
+  pig: 'Objetivo: chegar primeiro ao alvo somando pontos do dado. · Controles: toque em Rolar ou Guardar. · Regras: o 1 zera os pontos da rodada; a CPU guarda quando já tem bastante. · Itens: a Segunda Chance salva um 1 e a Colheita dobra um guardar. · Fim: a Corrida ao Curral reduz o alvo para 30.',
+  coinflip: 'Objetivo: acertar cara ou coroa em sequência. · Controles: toque em Cara/Coroa ou use ← e →. · Pontuação: cada acerto vale 1; um erro encerra a rodada. · Itens: a Cara da Sorte salva um erro e a Moeda em Dobro vale 2 no próximo acerto. · Fim: a Maratona permite 3 erros e exige 10 acertos.',
+  roulette: 'Objetivo: apostar na roleta europeia e juntar fichas fictícias. · Controles: escolha a ficha, toque nas casas e gire a roda. · Prêmios: cor/par/faixa pagam 2×; número paga 36×. · Loja: memória da roda e aposta favorita não alteram as chances. · Fim: use Sair; simulação com fichas, sem dinheiro real.',
+  dados: 'Objetivo: montar a melhor combinação de pôquer com cinco dados. · Controles: toque em Rolar e nos dados para segurá-los. · Rodadas: até 3 rolagens e 8 categorias, cada uma usada uma vez. · Itens: a Quarta Rolagem dá uma rolagem extra e o Dado Reserva rerrola os soltos. · Fim: o Sprint usa 1 rolagem por rodada e multiplica os pontos por 1,5.',
   solitaire: 'Monte as quatro fundações de Ás a Rei, uma por naipe. No tabuleiro, sequências descem em cores alternadas e só o Rei pode ocupar uma coluna vazia. Toque numa carta para selecionar uma sequência válida e toque no destino. Use o monte para comprar cartas e o espaço vazio para reembaralhar. A campanha tem 40 fases; cada uma usa um baralho diferente e aumenta a dificuldade de compra e o limite de reembaralhamentos.',
   football: 'Marque no gol adversário e defenda o seu. Segure Espaço (ou Enter no J2) perto da bola para carregar a potência do chute; Shift dá um pique e gasta stamina. A IA marca, apoia e finaliza, e os goleiros se esticam para defender. No modo 2 jogadores, o J1 usa WASD + Espaço + Shift esquerdo e o J2 usa as setas + Enter + Shift direito. O campeonato tem três partidas eliminatórias, com prorrogação de gol de ouro em caso de empate. Escolha dia, noite ou chuva nos Ajustes.',
   moto: 'Pilote por três circuitos (cidade, deserto e neon) numa estrada que serpenteia de verdade. Troque de faixa, acelere, freie e use o nitro para ultrapassar. Colete nitro, pegue boost pads e passe raspando nos carros para ganhar bônus de quase-acidente e multiplicar o combo. Bater reduz a saúde e zera o combo; se a moto for destruída, a corrida termina. Ajuste voltas, dificuldade e densidade do trânsito nos Ajustes.'
@@ -223,6 +223,8 @@ Arcadia.rules = {
 Arcadia.features = {
   snake:     { difficulty: true },
   flappy:    { difficulty: true },
+  dino:      { difficulty: true },
+  breakout:  { difficulty: true },
   pong:      { players: true, difficulty: true, target: true },
   tron:      { players: true },
   tictactoe: { players: true, difficulty: true },
@@ -305,7 +307,7 @@ Arcadia.rankRanges = {
 /* Baralhos da Paciência. Cada tema tem um fundo próprio (nada de preto) com a
    arte oficial do GPWeb em PNG transparente por cima. O preço é pago com as
    moedas do próprio jogo. */
-const GPWEB_BACK = 'url(../images/gpweb.png) center 44%/66% no-repeat, ';
+const GPWEB_BACK = 'url(../images/gpweb.webp) center 44%/66% no-repeat, ';
 /* Cada baralho tem um fundo colorido próprio (nunca preto chapado): o brilho
    superior dá profundidade, a diagonal define a cor do tema e a sombra final
    mantém a leitura das cartas. A marca GPWEB fica por cima, em PNG transparente. */

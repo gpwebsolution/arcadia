@@ -24,7 +24,7 @@ const table = (K, variant, opts) => {
   const felt = A.el('div', 'game-table gt-' + (variant || 'board'), null, wrap);
   A.el('div', 'gt-rail', '', felt);
   const body = A.el('div', 'gt-body', '', felt);
-  A.el('div', 'arena-brand', '<img src="images/gpweb.png" alt=""> GPWeb', wrap);
+  A.el('div', 'arena-brand', '<img src="images/gpweb.webp" alt=""> GPWeb', wrap);
   return body;
 };
 

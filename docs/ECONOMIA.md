@@ -2,7 +2,8 @@
 
 Regra central: **progressão 100% individual**. Não existe carteira, bolsa, loja
 ou desafio compartilhado entre jogos. Cada jogo tem sua chave `arc:econ:<id>` e
-sua moeda temática.
+sua moeda temática — sem ícone genérico de fallback: a moeda vem do manifesto,
+do mapa `CURRENCY` ou, por último, do ícone do próprio jogo (D-021).
 
 ## 1. Modelo de dados
 
@@ -102,6 +103,32 @@ contagem fica em `arc:flappy:fails` e zera ao concluir a fase.
 velocidade aumenta; canos móveis entram a partir de 10 e correntes de ar a
 partir de 20. O recorde fica em `arc:best:flappy:survival`.
 
+### Dino Corredor — moeda “Fósseis” 🦴
+
+| Item | Tipo | Custo | Efeito/limite |
+|---|---|---:|---|
+| Dino Neon | skin | 100 | escamas luminosas com rastro |
+| Dino Dourado | skin | 240 | escamas e espinhos dourados |
+| Salto Duplo | habilidade | 220 | um segundo salto por pulo |
+| Escudo Fóssil | habilidade | 300 | absorve 1 batida/fase e desvia o obstáculo |
+| Ímã de Fósseis | habilidade | 320 | atrai fósseis por 5 s, 1×/fase (E ou 🧲) |
+| Turbo Cretáceo | modo | 420 | corrida 35% mais rápida, pontos ×3 |
+| Noite Cretácea | modo | 460 | cenário escuro, pontos ×2 |
+| Pôr do Sol | cenário | 170 | céu alaranjado em todos os biomas |
+
+**Fase 2 — campanha evolutiva.** A campanha tem cinco biomas (Deserto, Cânion,
+Noite, Tempestade e Aurora). Aves entram na fase 6, pedras na 11, crateras na
+16 e meteoros na 26. Fases múltiplas de 5 são de coleta de fósseis; fases
+múltiplas de 10 são chefe. O Rex Sombrio persegue atrás e lança brasas; cada
+trecho de 800 + fase × 20 unidades vence 1 HP (3 a 5 trechos). Fósseis valem
+25 pontos e o chefe 50 por trecho. Noite Cretácea dobra e Turbo Cretáceo
+triplica os pontos. O escudo absorve uma batida por fase; o ímã dura 5 s e é
+usado uma vez por fase; o salto duplo permite um segundo salto por pulo.
+
+**Ajuda adaptativa.** Após 3 mortes seguidas, a próxima tentativa aplica “modo
+calmo”: corrida 10% mais lenta, mais espaço entre obstáculos e escudo grátis.
+A contagem fica em `arc:dino:fails` e zera ao concluir a fase.
+
 ### Paciência — moeda “Moedas de Paciência” 🃏
 
 | Item | Tipo | Custo | Efeito/limite |
@@ -115,34 +142,59 @@ partir de 20. O recorde fica em `arc:best:flappy:survival`.
 
 Os baralhos antigos (`arc:sol:decks`) continuam disponíveis na mesma loja.
 
-## 4. Curva de ganho (estimativa calibrada)
+## 3.1 Lote Cartas & Sorte (2026-11-29)
+
+Oito jogos legados ganharam loja própria. Cada um tem 2 skins (70–180), 2
+habilidades limitadas por partida, 1 modo com trade-off e 1 cenário (120–140).
+Nos jogos de azar a loja não muda probabilidades nem paga dinheiro real.
+
+| Jogo | Moeda | Habilidades | Modo (trade-off) |
+|---|---|---|---|
+| Vinte e Um | Fichas de 21 🂡 | Dica do Crupiê 220 · Contador de Cartas 240 | Mesa Tranquila 300 — apostas 5/10/20, prêmios menores |
+| Guerra | Medalhas 🎖️ | Carta de Reserva 200 (anula 1 derrota) · Truque do Ás 240 (vira 1 empate) | Guerra Relâmpago 320 — 13 rodadas, +2 pts por vitória |
+| Maior/Menor | Fichas 🃏 | Seguro Hi-Lo 220 (1 erro/fase) · Carta Congelada 260 (1 troca) | Maratona Hi-Lo 300 — 3 erros, 5 pts/acerto |
+| Caça-Níquel | Fichas 🎰 | Histórico de Giros 160 · Contador de Prêmios 120 | Giro Relâmpago 220 — giro mais rápido |
+| Porquinho | Moedas 🐷 | Segunda Chance 200 (1 não zera) · Colheita 220 (dobra guardar) | Corrida ao Curral 280 — alvo 30 |
+| Cara ou Coroa | Moedas 🪙 | Cara da Sorte 200 (1 erro/fase) · Moeda em Dobro 240 (dobra 1 acerto) | Maratona da Moeda 300 — 3 erros, meta 10 |
+| Roleta | Fichas 🎡 | Memória da Roda 200 (24 números) · Aposta Favorita 240 (repetir) | Roleta Veloz 280 — giro em 2,2 s |
+| Dados Poker | Pontos 🎲 | Quarta Rolagem 240 (+1 rolagem) · Dado Reserva 220 (1 troca) | Sprint de Dados 300 — 1 rolagem, ×1,5 |
+
+As skins custam 70–180 e os cenários 120–140; os efeitos completos estão no
+manifesto. Esses oito ainda não entram na calibração de `tools/economy.mjs` —
+a tabela da seção 4 cobre só os cinco jogos medidos.
+
+## 4. Curva de ganho (medida em 2026-11-29)
 
 Fórmula base por partida (`economy.award`): `6` + `14` se novo recorde +
 `4` em história (`8` em campeonato) + `min(70, round(sqrt(pontos) * 1.6))`.
 Cada fase avançada em `A.campaign` rende `12 + nível * 2` em silêncio. A
 Paciência paga `14 + (fase + 2) * 2` por fase concluída.
 
-Cenário casual usado na calibragem:
+Cenário casual usado na calibragem (`tools/economy.mjs`, 12 partidas por jogo):
 
-| Jogo | Ganho por partida (aprox.) | 1º item | Item médio | Item caro |
-|---|---:|---:|---:|---:|
-| Cobrinha (3 fases) | 80–95 | 90 (1–2 partidas) | 260 (~3) | 460 (~5) |
-| Pássaro (3 fases) | 80–95 | 100 (1–2 partidas) | 280 (~3) | 600 (~6) |
-| Paciência (3 fases) | 55–65 | 60 (1 partida) | 180 (~3) | 300 (~5) |
+| Jogo | Pontuação simulada | Fases/partida | Ganho por partida | 1º item | Item mediano | Item caro |
+|---|---:|---:|---:|---:|---:|---:|
+| Cobrinha | 24 | 3 | ~71 | 2 partidas | 4 partidas | 7 partidas |
+| Pássaro Saltitante | 18 | 3 | ~71 | 2 partidas | 4 partidas | 9 partidas |
+| Dino Corredor | 26 | 3 | ~72 | 2 partidas | 5 partidas | 7 partidas |
+| Quebra-Tijolos | 220 | 3 | ~86 | 2 partidas | 3 partidas | 5 partidas |
+| Paciência | 118 | 1 | ~30 | 2 partidas | 5 partidas | 9 partidas |
 
-Metas da seção 6.2: primeiro item em 2–3 partidas; item médio em ~10. A
-Paciência tem partidas mais longas (5–10 min), por isso os preços são mais
-baixos em moedas. A tabela é uma estimativa; a Fase 5 deve confirmar com
-partidas reais e ajustar apenas os custos, nunca a fórmula global sem revisar
-os 74 jogos.
+A ferramenta usa a **mesma** `A.economy.award` do site e soma os bônus de fase
+da campanha; o relatório bruto fica em `tools/report-economy.json`. Metas da
+seção 6.2: primeiro item em 2–3 partidas; item médio em ~10. A Paciência tem
+partidas mais longas (5–10 min), por isso paga menos moedas por partida. Se a
+fórmula ou os preços mudarem, rode `npm run economy` e atualize esta tabela —
+nunca ajuste a fórmula global sem revisar os 74 jogos.
 
 ## 5. Desafios, conquistas e diário
 
-- Desafios por jogo: 3 próprios nos pilotos; a Cobrinha tem 5 (incluindo
-  maçãs douradas e chefes), sempre com métricas cumulativas e sem “hoje” no texto.
-- Conquistas: 3 por piloto; a Cobrinha tem 6 (primeira maçã, garimpeiro, primeiro
-  chefe, fase 10, fase 20 e campanha completa), com selo e data na aba
-  “Conquistas” da loja.
+- Desafios por jogo: 3 próprios nos pilotos; Cobrinha e Dino têm 5 (incluindo
+  maçãs/fósseis e chefes); os oito do lote Cartas & Sorte têm 4. Sempre com
+  métricas cumulativas e sem “hoje” no texto.
+- Conquistas: 3 na Paciência e no lote Cartas & Sorte; Cobrinha, Pássaro e Dino
+  têm 6 (primeiro marco, coleta, primeiro chefe, fase 10, fase 20 e campanha
+  completa), com selo e data na aba “Conquistas” da loja.
 - Desafio diário: 2 partidas concluídas no dia, recompensa de 40 moedas do jogo,
   sequência de dias (`streak`). A recompensa nunca sai da moeda do jogo jogado.
 - O portal não mostra saldo nem loja; tudo fica na página do jogo.

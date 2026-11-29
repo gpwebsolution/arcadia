@@ -61,6 +61,7 @@
       _t: [],                         /* timers para limpar no destroy */
       _raf: 0,
       _parts: [],                     /* partículas internas do canvas */
+      _partPool: [],                  /* pool reaproveitado por K.burst */
       id: options.id,
       mode: options.mode || 'quick',
       survival,
@@ -147,23 +148,26 @@
     K.shake = ms => A.fx.shake(K.root, ms);
     K.confetti = (n, burst) => A.fx.confetti(n, burst);
 
-    /* Pequena explosão de partículas dentro do canvas (efeito de jogo). */
+    /* Pequena explosão de partículas dentro do canvas (efeito de jogo).
+       Usa um pool fixo para não criar lixo de memória a cada batida. */
     K.burst = (x, y, color, n, speed) => {
       if (A.reduceMotion) return;
       n = n || 12;
       speed = speed || 3;
+      const MAX_PARTS = 240;
       for (let i = 0; i < n; i++) {
+        if (K._parts.length >= MAX_PARTS) break;
         const angle = Math.random() * Math.PI * 2;
         const velocity = speed * (0.35 + Math.random());
-        K._parts.push({
-          x,
-          y,
-          vx: Math.cos(angle) * velocity,
-          vy: Math.sin(angle) * velocity - 1,
-          life: 0.35 + Math.random() * 0.5,
-          max: 0.85,
-          c: color || A.pick(['#ffd23f', '#ff4d6d', '#00e0b8', '#fff'])
-        });
+        const particle = K._partPool.pop() || {};
+        particle.x = x;
+        particle.y = y;
+        particle.vx = Math.cos(angle) * velocity;
+        particle.vy = Math.sin(angle) * velocity - 1;
+        particle.life = 0.35 + Math.random() * 0.5;
+        particle.max = 0.85;
+        particle.c = color || A.pick(['#ffd23f', '#ff4d6d', '#00e0b8', '#fff']);
+        K._parts.push(particle);
       }
     };
 
@@ -348,7 +352,10 @@
           const particle = K._parts[i];
           particle.life -= dt;
           if (particle.life <= 0) {
-            K._parts.splice(i, 1);
+            /* Troca com a última e devolve ao pool: sem splice no meio. */
+            K._parts[i] = K._parts[K._parts.length - 1];
+            K._parts.pop();
+            if (K._partPool.length < 240) K._partPool.push(particle);
             continue;
           }
           particle.x += particle.vx;
@@ -584,7 +591,7 @@
       const scene = document.createElement('div');
       scene.className = 'stage-scene';
       scene.dataset.cat = meta.cat;
-      scene.innerHTML = '<img src="images/gpweb.png" alt="" aria-hidden="true">';
+      scene.innerHTML = '<img src="images/gpweb.webp" alt="" aria-hidden="true">';
       stage.appendChild(scene);
     }
   }
@@ -644,13 +651,17 @@
 
     let html = `
       <div class="set-group">
-        <h3>Som e toque</h3>
+        <h3>Som e efeitos</h3>
         ${switchRow('sound', 'Som deste jogo', 'Desliga apenas os efeitos deste jogo; o site continua com som.')}
         <div class="set-row col">
           <span class="set-copy"><b>Volume dos efeitos</b><small>${Math.round(config.volume * 100)}%</small></span>
           <input class="range" type="range" min="0" max="1" step="0.05" value="${config.volume}" data-range="volume" aria-label="Volume dos efeitos">
         </div>
         ${switchRow('vibrate', 'Vibrar ao levar dano', 'Usa a vibração do celular quando o aparelho permite.')}
+        <label class="set-row">
+          <span class="set-copy"><b>Reduzir efeitos</b><small>Desliga tremor, partículas e confete em todos os jogos.</small></span>
+          <span class="switch"><input type="checkbox" data-reduce-fx ${A.reduceMotion ? 'checked' : ''}><i></i></span>
+        </label>
         ${segmentedRow('touchControls', 'Controles na tela', 'Auto mostra só em celulares e tablets.', [['auto', 'Auto'], ['always', 'Sempre'], ['off', 'Desligado']])}
       </div>`;
 
@@ -706,6 +717,12 @@
         if (input.dataset.bool === 'sound' || input.dataset.bool === 'vibrate') return;
         markRestart();
       });
+    });
+
+    const reduceFx = cfgBody.querySelector('[data-reduce-fx]');
+    if (reduceFx) reduceFx.addEventListener('change', () => {
+      A.setReduceMotion(reduceFx.checked);
+      A.sfx('click');
     });
 
     cfgBody.querySelectorAll('[data-seg]').forEach(group => {
@@ -790,16 +807,21 @@
     if (note) note.textContent = 'Há mudanças de partida para aplicar. Toque em "Aplicar e reiniciar".';
   }
 
+  let releaseSettingsFocus = null;
+
   function openSettings() {
     renderSettings();
     cfgWrap.hidden = false;
     document.body.classList.add('cfg-open');
+    if (releaseSettingsFocus) releaseSettingsFocus();
+    releaseSettingsFocus = A.trapFocus(cfgWrap);
     A.sfx('click');
   }
 
   function closeSettings() {
     cfgWrap.hidden = true;
     document.body.classList.remove('cfg-open');
+    if (releaseSettingsFocus) { releaseSettingsFocus(); releaseSettingsFocus = null; }
   }
 
   $('cfgClose').onclick = closeSettings;
@@ -856,6 +878,7 @@
   function solitaireHome() {
     const decks = A.cardDecks || [];
     if (!decks.length) return null;
+    const cur = A.economy ? A.economy.currency('solitaire') : { icon: '🃏', name: 'Moedas de Paciência' };
 
     let unlocked = new Set(A.store.get('sol:decks', ['classic']));
     unlocked.add('classic');
@@ -870,7 +893,7 @@
 
     const inner = () => `
       <div class="hub-sol-top">
-        <span class="sol-wallet">🪙 <b data-coins>${A.economy ? A.economy.balance('solitaire') : 0}</b> moedas do jogo</span>
+        <span class="sol-wallet">${cur.icon} <b data-coins>${A.economy ? A.economy.balance('solitaire') : 0}</b> ${cur.name}</span>
         <small>Ganhe moedas ao concluir fases e troque por baralhos.</small>
       </div>
       <div class="hub-label" style="margin:12px 0 6px">Seu baralho</div>
@@ -881,7 +904,7 @@
             data-deck="${deck.id}"
             style="--face:${deck.face};--back:${deck.back};--ink:${deck.ink};--red:${deck.red}">
             <span class="deck-mini"><i></i></span>
-            <span class="deck-copy"><b>${deck.name}</b><small>${owned ? (selected === deck.id ? 'Em uso' : 'Trocar') : '🪙 ' + deck.cost}</small></span>
+            <span class="deck-copy"><b>${deck.name}</b><small>${owned ? (selected === deck.id ? 'Em uso' : 'Trocar') : cur.icon + ' ' + deck.cost}</small></span>
           </button>`;
         }).join('')}
       </div>`;
@@ -1052,7 +1075,7 @@
         <div class="hub-modes">${modes.join('')}</div>
         <div class="hub-label">Extras</div>
         <div class="hub-tools">
-          ${A.economy && A.economy.isEnabled(gameId) ? '<button type="button" class="hub-tool" data-hub="econ"><i>🪙</i><span><b>Loja do jogo</b><small>Moedas e temas exclusivos</small></span></button>' : ''}
+          ${A.economy && A.economy.isEnabled(gameId) ? '<button type="button" class="hub-tool" data-hub="econ"><i>' + A.economy.currencyIcon(gameId) + '</i><span><b>Loja do jogo</b><small>Moedas e temas exclusivos</small></span></button>' : ''}
           <button type="button" class="hub-tool" data-hub="ranking"><i>🏅</i><span><b>Ranking</b><small>Melhores resultados</small></span></button>
           <button type="button" class="hub-tool" data-hub="history"><i>🕘</i><span><b>Histórico</b><small>Partidas anteriores</small></span></button>
           <button type="button" class="hub-tool" data-hub="settings" id="ovcfg"><i>⚙</i><span><b>Ajustes</b><small>Som, volume, modos e progresso</small></span></button>
@@ -1333,6 +1356,7 @@
     let step = 0;
     const layer = A.el('div', 'tut-layer');
     layer.innerHTML = `
+      <div class="tut-spot" data-tut-spot hidden></div>
       <div class="tut-card" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
         <span class="tut-tag">TUTORIAL RÁPIDO</span>
         <div class="tut-ico">${meta.icon}</div>
@@ -1350,12 +1374,42 @@
     const text = layer.querySelector('[data-tut-text]');
     const dots = layer.querySelector('[data-tut-dots]');
     const nextBtn = layer.querySelector('[data-tut-next]');
+    const spot = layer.querySelector('[data-tut-spot]');
+    let releaseFocus = A.trapFocus(layer, { initial: nextBtn });
+
+    /* Destaca um elemento da tela (campo opcional `alvo` do manifesto).
+       Sem alvo, o tutorial continua centralizado como antes. */
+    function paintSpotlight(target) {
+      const element = target ? document.querySelector(target) : null;
+      if (!element) {
+        layer.classList.remove('spotlight');
+        spot.hidden = true;
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      layer.classList.add('spotlight');
+      spot.hidden = false;
+      spot.style.left = Math.max(4, rect.left - 6) + 'px';
+      spot.style.top = Math.max(4, rect.top - 6) + 'px';
+      spot.style.width = Math.max(24, rect.width + 12) + 'px';
+      spot.style.height = Math.max(24, rect.height + 12) + 'px';
+    }
+
+    function currentStep() {
+      const raw = steps[step];
+      return typeof raw === 'string' ? { texto: raw } : (raw || { texto: '' });
+    }
+
+    const onResize = () => paintSpotlight(currentStep().alvo);
+    addEventListener('resize', onResize);
 
     function paint() {
-      text.textContent = steps[step];
+      const current = currentStep();
+      text.textContent = current.texto;
       dots.innerHTML = steps.map((_, index) =>
         '<i class="' + (index === step ? 'on' : '') + '"></i>').join('');
       nextBtn.textContent = step === steps.length - 1 ? 'Começar' : 'Próximo';
+      paintSpotlight(current.alvo);
       A.sfx('click');
     }
 
@@ -1371,6 +1425,8 @@
 
     function finish() {
       removeEventListener('keydown', onKey, true);
+      removeEventListener('resize', onResize);
+      if (releaseFocus) { releaseFocus(); releaseFocus = null; }
       A.store.set(tutorialKey(), true);
       layer.classList.remove('show');
       setTimeout(() => layer.remove(), 220);
@@ -1388,7 +1444,6 @@
     nextBtn.onclick = advance;
     addEventListener('keydown', onKey, true);
     paint();
-    setTimeout(() => nextBtn.focus({ preventScroll: true }), 60);
   }
 
   /* ---------------------------------------------------------------------------
@@ -1550,6 +1605,7 @@
     host.appendChild(layer);
     leaveLayer = layer;
     requestAnimationFrame(() => layer.classList.add('show'));
+    const releaseFocus = A.trapFocus(layer, { initial: layer.querySelector('#leaveStay') });
 
     const remove = () => {
       layer.classList.remove('show');
@@ -1559,7 +1615,10 @@
       }, 280);
     };
 
-    function cleanup() { removeEventListener('keydown', onKey, true); }
+    function cleanup() {
+      removeEventListener('keydown', onKey, true);
+      releaseFocus();
+    }
     function stay() {
       cleanup();
       if (kit && !wasPaused && !kit.dead) kit.paused = false;
@@ -1639,7 +1698,7 @@
           '<div class="pause-actions">' +
           '<button class="btn" id="pauseResume" type="button" title="Continuar" aria-label="Continuar">▶</button>' +
           '<button class="btn ghost" id="pauseSettings" type="button" title="Ajustes" aria-label="Ajustes">⚙</button>' +
-          (A.economy && A.economy.isEnabled(gameId) ? '<button class="btn ghost" id="pauseShop" type="button" title="Loja do jogo" aria-label="Loja do jogo">🪙</button>' : '') +
+          (A.economy && A.economy.isEnabled(gameId) ? '<button class="btn ghost" id="pauseShop" type="button" title="Loja do jogo" aria-label="Loja do jogo">' + A.economy.currencyIcon(gameId) + '</button>' : '') +
           (A.economy && A.economy.isEnabled(gameId) ? '<button class="btn ghost" id="pauseQuests" type="button" title="Desafios do jogo" aria-label="Desafios do jogo">🏆</button>' : '') +
           '<button class="btn ghost" id="pauseRestart" type="button" title="Reiniciar" aria-label="Reiniciar">↻</button>' +
           '<button class="btn ghost" id="pauseMenu" type="button" title="Menu do jogo" aria-label="Menu do jogo">☰</button>' +

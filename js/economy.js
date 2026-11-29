@@ -14,7 +14,7 @@
   if (!A) return;
 
   const store = A.store;
-  const LOGO = 'images/gpweb.png';
+  const LOGO = 'images/gpweb.webp';
   const PREFIX = 'econ:';
 
   /* ---------------------------------------------------------------------------
@@ -72,8 +72,8 @@
   };
 
   const CATEGORY_CURRENCY = {
-    cartas: ['Fichas', '🪙'], tabuleiro: ['Moedas de mesa', '🪙'], puzzle: ['Gemas', '💎'],
-    arcade: ['Moedas', '🪙'], mente: ['Moedas', '🪙'], reflexo: ['Moedas', '🪙'], esportes: ['Moedas', '🪙']
+    cartas: 'Fichas', tabuleiro: 'Moedas de mesa', puzzle: 'Gemas',
+    arcade: 'Moedas', mente: 'Moedas', reflexo: 'Moedas', esportes: 'Moedas'
   };
 
   const CHALLENGES = [
@@ -106,10 +106,10 @@
     const custom = CURRENCY[id];
     if (custom) return custom;
     const m = meta(id);
-    const [base, icon] = CATEGORY_CURRENCY[m.cat] || ['Moedas', '🪙'];
+    const base = CATEGORY_CURRENCY[m.cat] || 'Moedas';
     return {
       name: base + ' de ' + m.name,
-      icon: m.icon || icon,
+      icon: m.icon,
       accent: 'hsl(' + (A.hue ? A.hue(id) : 260) + ' 85% 62%)'
     };
   }
@@ -562,6 +562,7 @@
   let modalTab = 'shop';
   let pendingBuy = null;
   let pendingTimer = 0;
+  let releaseFocus = null;
 
   /* Itens caros pedem um segundo toque para confirmar. O estado fica só na
      memória: fechar a loja ou trocar de aba cancela a confirmação. */
@@ -593,7 +594,7 @@
         '<div class="pw-head">' +
           '<div class="pw-brand"><span class="pw-emblem" data-econ-emblem>🎮</span><div>' +
             '<b id="econTitle" data-econ-title>Loja do jogo</b><small data-econ-sub>Moedas exclusivas deste jogo</small></div></div>' +
-          '<div class="pw-wallet"><span data-econ-cur>🪙</span> <b data-econ-wallet>0</b></div>' +
+          '<div class="pw-wallet"><span data-econ-cur>✦</span> <b data-econ-wallet>0</b></div>' +
           '<button class="pw-x" type="button" aria-label="Fechar">✕</button>' +
         '</div>' +
         '<div class="pw-tabs" role="tablist">' +
@@ -622,6 +623,8 @@
     document.body.classList.add('pw-open');
     applyTheme(id);
     render();
+    if (releaseFocus) releaseFocus();
+    releaseFocus = A.trapFocus(modal);
   }
 
   function close() {
@@ -629,6 +632,7 @@
     clearPending();
     modal.hidden = true;
     document.body.classList.remove('pw-open');
+    if (releaseFocus) { releaseFocus(); releaseFocus = null; }
   }
 
   function render() {

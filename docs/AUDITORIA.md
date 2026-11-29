@@ -55,7 +55,7 @@ de outros jogos.
 | `js/manifest.js` | manifesto rico dos pilotos + fallback | novo na Fase 1 |
 | `js/save.js` | migração versionada, backup, exportar/importar | novo na Fase 1 |
 | `js/economy.js` | carteira/loja/desafios **por jogo** | loja de manifesto + fallback legado |
-| `js/powerups.js` | itens/renascimento antigos | não é carteira global; revisar na Fase 2 |
+| `js/powerups.js` | removido (D-014) | a única economia é `economy.js` por jogo |
 | `js/ui.js` | menu lateral, dock, atalhos | sem mudanças de contrato |
 | `js/portal.js` | home (busca, filtros, destaque) | ainda sem capas por jogo |
 | `js/player.js` | moldura + kit `K` | loop, pausa, tutorial, captura de teclado |
@@ -93,9 +93,9 @@ Pronto da seção 8 (campanha evolutiva, loja própria, tutorial, conquistas).
    `<title>`/description. Não há páginas estáticas por jogo, sitemap, PWA ou SW.
 6. **Explicação densa.** `Arcadia.rules` tem parágrafos longos. Os pilotos já
    ganharam tutorial interativo; o restante ainda depende do texto.
-7. **Duas economias convivendo.** `powerups.js` ainda tem itens/renascimento
-   antigos. Não há carteira global (bom), mas a relação entre os dois módulos
-   precisa ser simplificada ou documentada na Fase 2.
+7. **Duas economias convivendo (resolvido).** `powerups.js` estava neutralizado
+   e não era carregado; foi removido em D-014. A única economia é a de
+   `economy.js`, por jogo.
 8. **Performance.** Não há medição de fps. Canvas usa `devicePixelRatio` padrão
    do navegador; partículas de `K.burst` não têm pool, mas têm limite implícito
    por uso. Observador de mutação anima nós de DOM com throttle de 80 ms.

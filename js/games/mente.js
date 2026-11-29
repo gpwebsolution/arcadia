@@ -25,7 +25,7 @@ const arena = (K, opts) => {
   const stats = A.el('div', 'arena-stats', '', head);
   const body = A.el('div', 'arena-body', '', wrap);
   const foot = A.el('div', 'arena-foot', '', wrap);
-  A.el('div', 'arena-brand', '<img src="images/gpweb.png" alt=""> GPWeb', wrap);
+  A.el('div', 'arena-brand', '<img src="images/gpweb.webp" alt=""> GPWeb', wrap);
   return { wrap, head, title, stats, body, foot };
 };
 

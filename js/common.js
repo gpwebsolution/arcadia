@@ -258,7 +258,7 @@
     const stats = A.el('div', 'arena-stats', '', head);
     const body = A.el('div', 'arena-body', '', wrap);
     const foot = A.el('div', 'arena-foot', '', wrap);
-    A.el('div', 'arena-brand', '<img src="images/gpweb.png" alt=""> GPWeb', wrap);
+    A.el('div', 'arena-brand', '<img src="images/gpweb.webp" alt=""> GPWeb', wrap);
     return { wrap, head, title, stats, body, foot };
   };
 
@@ -430,9 +430,62 @@
      Confete, tremor, "pop" e texto flutuante. Se o usuário prefere menos
      animações (prefers-reduced-motion), os efeitos são desativados.
      =========================================================================== */
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /* Exposto para os jogos (ex.: K.burst) respeitarem a preferência do sistema. */
+  /* Preferência do sistema; o jogador pode reforçá-la nos Ajustes
+     ("Reduzir efeitos"), inclusive em aparelhos que não expõem a media query. */
+  const systemReduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reduceMotion = store.get('reduceFx', systemReduce) === true;
+  /* Exposto para os jogos (ex.: K.burst) respeitarem a preferência. */
   A.reduceMotion = reduceMotion;
+
+  /* Liga/desliga os efeitos animados e guarda a escolha no navegador. */
+  A.setReduceMotion = value => {
+    reduceMotion = !!value;
+    A.reduceMotion = reduceMotion;
+    store.set('reduceFx', reduceMotion);
+  };
+
+  /* ---------------------------------------------------------------------------
+     FOCO EM MODAIS
+     Mantém o Tab dentro do modal e permite fechar com Escape. Devolve uma
+     função de limpeza que o modal chama ao fechar. Modais sem foco preso
+     deixam o leitor de tela vagar pela página de fundo.
+     --------------------------------------------------------------------------- */
+  A.trapFocus = (container, options) => {
+    const opts = options || {};
+    const selector = 'a[href],button:not([disabled]),input:not([disabled]),' +
+      'select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const focusable = () => Array.from(container.querySelectorAll(selector))
+      .filter(el => !el.hidden && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+
+    const onKey = event => {
+      if (event.key === 'Escape' && opts.onEscape) {
+        event.preventDefault();
+        opts.onEscape();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKey, true);
+    const initial = opts.initial || focusable()[0];
+    if (initial) setTimeout(() => initial.focus({ preventScroll: true }), 40);
+    return () => document.removeEventListener('keydown', onKey, true);
+  };
+
   const FX_COLORS = ['#7c5cff', '#00e0b8', '#ff4d8d', '#ffd23f', '#4c7dff', '#3ddc84', '#ff9f43'];
   const fx = A.fx = {};
 

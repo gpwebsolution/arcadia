@@ -11,6 +11,17 @@ Recordes, favoritos, "recentes" e o progresso de cada jogo ficam salvos no
 - **Pássaro Saltitante (Fase 2)** — 5 biomas, penas douradas, correntes de ar,
   canos móveis e o Corvo Rei nas fases 10/20/30/40. Sobrevivência infinita,
   dificuldade nativa e ajuda adaptativa após 3 quedas seguidas.
+- **Dino Corredor (Fase 2)** — 5 biomas, cactos, aves, pedras, crateras,
+  meteoros, fósseis dourados e o Rex Sombrio nas fases 10/20/30/40. Salto
+  duplo, escudo fóssil, ímã e sobrevivência infinita com loja própria.
+- **Quebra-Tijolos (Fase 2)** — 40 fases com tijolos resistentes, explosivos,
+  móveis, blindados, indestrutíveis e regenerativos; itens que caem (multibola,
+  laser, bola de fogo, câmera lenta, vida extra), chefes com núcleo exposto a
+  cada 10 fases, modo Caos e sobrevivência com recorde próprio.
+- **Lote Cartas & Sorte (P3)** — Vinte e Um, Guerra, Maior/Menor, Caça-Níquel,
+  Porquinho, Cara ou Coroa, Roleta e Dados Poker ganharam loja própria,
+  tutorial, desafios, conquistas e efeitos reais. Nos jogos de azar a loja é só
+  cosmético/conveniência: nada muda as probabilidades nem vale dinheiro real.
 - **Futebol de Campo** — estádio com torcida animada, gramado listrado, goleiros
   que se esticam, chute carregado, pique com stamina, IA com ataque/defesa,
   clima (dia/noite/chuva), modo 2 jogadores e campeonato de 3 rodadas com gol de ouro.
@@ -29,8 +40,10 @@ Recordes, favoritos, "recentes" e o progresso de cada jogo ficam salvos no
   Ajustes daquele jogo.
 - **Tutorial interativo** na primeira partida de cada jogo migrado, com opção de
   pular e de rever nos Ajustes.
-- **Loja própria por jogo** nos pilotos Cobrinha, Pássaro Saltitante e Paciência:
-  skins, habilidades com recarga, modos de jogo e cenários exclusivos.
+- **Loja própria por jogo** nos carro-chefe Cobrinha, Pássaro Saltitante, Dino
+  Corredor, Quebra-Tijolos e Paciência e no lote Cartas & Sorte (Vinte e Um,
+  Guerra, Maior/Menor, Caça-Níquel, Porquinho, Cara ou Coroa, Roleta e Dados
+  Poker): skins, habilidades com recarga, modos de jogo e cenários exclusivos.
 - **Conquistas** e **desafio diário** com sequência de dias, sempre pagos na
   moeda do jogo jogado.
 - **Rivais do ranking rotulados como META**: são metas simuladas, não jogadores
@@ -52,8 +65,8 @@ Recordes, favoritos, "recentes" e o progresso de cada jogo ficam salvos no
 ## 🪙 Economia por jogo
 - **Cada jogo tem a própria carteira** (`arc:econ:<id>`), com saldo, ganhos, partidas, recorde, temas e desafios resgatados.
 - As moedas do jogo são ganhas ao terminar partidas e ao concluir fases; o valor depende do placar, do recorde e do modo (história/campeonato).
-- **Loja do jogo** no header (pílula 🪙), no menu pré-jogo e na pausa: temas de mesa/cenário exclusivos (Neon, Ouro, Rubi…). Na Paciência, a loja vende baralhos.
-- **Desafios próprios**: jogar 3 e 10 partidas e acumular moedas, cada um com recompensa em moedas do jogo.
+- **Loja do jogo** no header (pílula 🪙), no menu pré-jogo e na pausa: skins, habilidades, modos e cenários exclusivos nos jogos migrados. Jogos ainda não migrados usam os temas de mesa antigos. Na Paciência, a loja também vende baralhos.
+- **Desafios próprios**: jogos migrados têm metas ligadas às métricas reais; os demais usam jogar 3/10 partidas e acumular moedas. Tudo pago na moeda do jogo.
 - O cenário de cada partida usa a marca **GPWEB** como mesa de fundo, tingida pelo tema escolhido e pela categoria do jogo.
 - A home não mostra saldo, bolsa, loja nem desafios: esses elementos existem só no jogo, com a moeda daquele jogo.
 
@@ -84,7 +97,8 @@ index.html          → home (destaque do dia, busca, categorias, favoritos, rec
 game.html           → página que carrega qualquer jogo (?g=id)
 .nojekyll           → arquivo vazio que desativa o Jekyll no GitHub Pages
 images/
-  gpweb.png         → marca GPWEB transparente usada como cenário/mesa
+  gpweb.webp        → marca GPWEB transparente usada como cenário/mesa (≤ 40 KB)
+  capa.webp         → capa da Paciência (WebP ≤ 40 KB)
   arcadia.png       → logotipo original (fonte)
   arcadia-logo.png  → logotipo otimizado usado no header e no menu lateral
   arcadia-icon.png  → ícone/favicon gerado a partir do logotipo
@@ -95,18 +109,18 @@ js/manifest.js      → ficha rica por jogo (tutorial, loja, desafios, conquista
 js/save.js          → migração versionada, backup e exportar/importar progresso
 js/ui.js            → menu lateral, dock inferior, progresso de scroll e atalhos
 js/portal.js        → lógica da home (filtros, busca e hash da URL)
-js/powerups.js      → itens, inventário, efeitos temporários, loja, desafios e renascimento
 js/economy.js       → carteira/loja/desafios por jogo, temas de mesa e cenário da marca
 js/player.js        → moldura do jogo + "kit" (loop, teclado, toque, canvas, placar)
 docs/               → auditoria, plano, decisões, economia e backlog
 tools/              → testes dev-only (Node/Playwright); não vão para o site
 js/games/
-  arcade1.js  arcade2.js  arcade3.js   → 23 jogos de ação (canvas)
+  arcade1.js  arcade2.js  arcade3.js   → jogos de ação (canvas)
+  snake.js  flappy.js  dino.js  breakout.js → carro-chefe da Fase 2 (arquivos próprios)
   puzzle1.js  puzzle2.js               → 13 puzzles
   board.js                             → 8 jogos de tabuleiro (com IA, inclui Xadrez)
   mente.js                             → 8 jogos de palavras/conhecimento
   reflex.js                            → 11 jogos de reflexo/clicker
-  cards.js                             → 9 jogos de cartas/sorte
+  cards.js                             → 9 jogos de cartas/sorte (8 com loja própria)
   sports.js                            → Futebol de Campo e Moto Veloz (canvas avançado)
 ```
 
@@ -162,13 +176,23 @@ npm run smoke    # home + 74 jogos em Chrome headless
 npm run verify   # catálogo, migração, lojas e tutorial dos pilotos
 npm run snake    # blocos de mecânica da Cobrinha + ajuda adaptativa
 npm run flappy   # blocos de mecânica do Pássaro + sobrevivência
+npm run dino     # blocos de mecânica do Dino + loja + sobrevivência
+npm run breakout # blocos de mecânica do Quebra-Tijolos + loja + sobrevivência
+npm run cards    # lote Cartas & Sorte: cosméticos, itens, modos, loja e manifesto
+npm run economy  # calibração medida da curva de moedas dos jogos migrados
+npm run lint     # catálogo, manifesto, lojas únicas e código ↔ manifesto
+npm test         # lint + smoke + verify + 4 carro-chefe + cards + economia
 ```
+
+O CI em `.github/workflows/ci.yml` roda `npm test` em todo push/PR. Nada em
+`tools/` ou no CI é necessário para o site publicado.
 
 Detalhes e Lighthouse em `tools/README.md`. Auditoria, plano e decisões ficam
 em `docs/`.
 
 ## Observações
 - O Quiz de Bandeiras usa imagens de `flagcdn.com` (precisa de internet). Os demais jogos funcionam offline.
+- Fontes, bandeiras e arte própria estão creditadas em `CREDITS.md`.
 - As fontes vêm do Google Fonts; sem internet o site usa fontes do sistema.
 - Se o navegador bloquear o `localStorage`, o jogo continua funcionando na aba
   com armazenamento em memória e avisa de forma discreta.

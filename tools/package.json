@@ -4,10 +4,16 @@
   "type": "module",
   "description": "Ferramentas de desenvolvimento do ARCADIA (não são publicadas no site).",
   "scripts": {
+    "lint": "node lint-manifest.mjs",
     "smoke": "node smoke.mjs",
     "verify": "node verify.mjs",
     "snake": "node snake.mjs",
-    "flappy": "node flappy.mjs"
+    "flappy": "node flappy.mjs",
+    "dino": "node dino.mjs",
+    "breakout": "node breakout.mjs",
+    "cards": "node cards.mjs",
+    "economy": "node economy.mjs",
+    "test": "npm run lint && npm run smoke && npm run verify && npm run snake && npm run flappy && npm run dino && npm run breakout && npm run cards && npm run economy"
   },
   "devDependencies": {
     "playwright-core": "^1.49.0"

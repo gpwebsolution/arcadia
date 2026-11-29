@@ -43,8 +43,39 @@ function table(K, variant, opts) {
   const felt = A.el('div', 'game-table gt-' + (variant || 'cards'), null, wrap);
   A.el('div', 'gt-rail', '', felt);
   const body = A.el('div', 'gt-body', '', felt);
-  A.el('div', 'arena-brand', '<img src="images/gpweb.png" alt=""> GPWeb', wrap);
+  A.el('div', 'arena-brand', '<img src="images/gpweb.webp" alt=""> GPWeb', wrap);
   return body;
+}
+
+/* Extrai as cores de um preview (gradiente) para tingir a mesa. */
+function previewColors(preview) {
+  const cores = String(preview || '').match(/#[0-9a-f]{3,8}/gi) || [];
+  return cores.length >= 2 ? [cores[cores.length - 2], cores[cores.length - 1]] : null;
+}
+
+/* Aplica os cosméticos equipados e devolve os itens/modo lidos no início da
+   partida. `skinVar` recebe o gradiente do item de skin; `skinColors` tinge a
+   mesa com as cores da skin. Cenários sempre tingem a mesa. */
+function shopLook(K, T, opts) {
+  opts = opts || {};
+  const felt = T.parentElement;
+  const skin = K.shop.equipped('skin');
+  const cenario = K.shop.equipped('cenario');
+  const modo = K.shop.equipped('modo');
+  const skinItem = skin ? K.shop.item(skin) : null;
+  const cenarioItem = cenario ? K.shop.item(cenario) : null;
+  if (felt) {
+    const cc = cenarioItem && previewColors(cenarioItem.preview);
+    if (cc) { felt.style.setProperty('--table-a', cc[0]); felt.style.setProperty('--table-b', cc[1]); }
+    if (skinItem) {
+      if (opts.skinVar) felt.style.setProperty(opts.skinVar, skinItem.preview);
+      if (opts.skinColors) {
+        const sc = previewColors(skinItem.preview);
+        if (sc) { felt.style.setProperty('--table-a', sc[0]); felt.style.setProperty('--table-b', sc[1]); }
+      }
+    }
+  }
+  return { skin, cenario, modo, skinItem, cenarioItem, felt };
 }
 
 /* dado 3D reutilizável (CSS) */
@@ -77,65 +108,197 @@ function makeDie(size) {
 // Vinte e Um: fichas ficticias, pedir/parar/dobrar e blackjack paga mais.
 A.register('blackjack', K => {
   const T = table(K, 'blackjack', { icon: '🂡', title: 'Vinte e Um', sub: 'Fichas fictícias · pedir, parar ou dobrar' });
-  let bank = 100, d, ph, dh, bet; const info = A.el('div', 'msg', '', T), dr = row(T, 'CASA'), pr = row(T, 'VOCÊ'), ctl = A.el('div', 'btns', null, T);
+  const look = shopLook(K, T, { skinVar: '--card-back' });
+  const coinIcon = A.economy ? A.economy.currencyIcon('blackjack') : '🂡';
+  const tranquila = look.modo === 'modo-tranquila';
+  const hasHint = K.shop.owns('dica-crupier');
+  const hasCount = K.shop.owns('contador-cartas');
+  A.el('div', 'gt-note', 'Simulação com fichas fictícias · sem dinheiro real.', T);
+  let bank = 100, d, ph, dh, bet, hiLo = 0;
+  const counted = new Set();
+  const info = A.el('div', 'msg', '', T), dr = row(T, 'CASA'), pr = row(T, 'VOCÊ'), ctl = A.el('div', 'btns', null, T);
+  const extra = A.el('div', 'msg', '', T);
   const bankEl = A.el('div', 'casino-bank', '<span class="cb-item"><small>Fichas</small><b data-bank>100</b></span><span class="cb-item"><small>Aposta</small><b data-bet>0</b></span>', T);
   const bankVal = bankEl.querySelector('[data-bank]'), betVal = bankEl.querySelector('[data-bet]');
   const sync = () => { bankVal.textContent = bank; betVal.textContent = bet || 0; };
   const val = h => { let t = h.reduce((s, c) => s + (c.v == 1 ? 11 : Math.min(10, c.v)), 0), a = h.filter(c => c.v == 1).length; while (t > 21 && a--) t -= 10; return t; };
-  const show = hide => { dr.innerHTML = ''; pr.innerHTML = ''; dh && dh.forEach((c, i) => cardEl(hide && i ? null : c, dr)); ph && ph.forEach(c => cardEl(c, pr)); if (ph) info.textContent = `Você: ${val(ph)}${hide ? '' : ' · Casa: ' + val(dh)} · Aposta: ${bet}`; sync(); };
-  const betPhase = () => {
-    K.setScore(bank); ctl.innerHTML = ''; dh = ph = null; show(); info.textContent = `Fichas: ${bank}. Faça sua aposta!`;
-    [10, 25, 50].forEach(b => { const x = btn(ctl, '🪙 ' + b, () => deal(b), 1); x.classList.add('chip-bet'); x.disabled = bank < b; }); btn(ctl, 'Sair e salvar', () => K.over('Você saiu com ' + bank + ' fichas', bank));
+  const countCard = c => {
+    if (!c || counted.has(c)) return;
+    counted.add(c);
+    hiLo += c.v >= 2 && c.v <= 6 ? 1 : (c.v >= 10 || c.v === 1 ? -1 : 0);
   };
-  const finish = (msg, mult) => { bank += Math.round(bet * mult); K.setScore(bank); show(false); info.textContent = msg + ` (${bank} fichas)`; ctl.innerHTML = ''; A.sfx(mult > 0 ? 'win' : 'lose'); if (mult > 2) A.fx.confetti(140, true); if (bank < 10) return K.after(() => K.over('Faliu! 💸', bank), 1200); btn(ctl, 'Próxima mão', betPhase, 1); };
-  const deal = b => { bet = b; bank -= b; d = deck(); ph = [d.pop(), d.pop()]; dh = [d.pop(), d.pop()]; A.sfx('click'); if (val(ph) == 21) return finish('Blackjack! 🎉', 2.5); turn(); };
+  const hint = () => {
+    const p = val(ph), up = dh[0] ? (dh[0].v === 1 ? 11 : Math.min(10, dh[0].v)) : 0;
+    let rec;
+    if (p >= 17) rec = 'Parar';
+    else if (p <= 11) rec = 'Pedir';
+    else if (up >= 2 && up <= 6) rec = 'Parar';
+    else rec = 'Pedir';
+    return '💡 Dica: ' + rec;
+  };
+  const paintExtra = () => {
+    const parts = [];
+    if (hasCount) parts.push('🧮 Contagem: ' + (hiLo > 0 ? '+' : '') + hiLo);
+    if (hasHint && ph && dh) parts.push(hint());
+    extra.textContent = parts.join(' · ');
+  };
+  const show = hide => {
+    dr.innerHTML = ''; pr.innerHTML = '';
+    if (dh) dh.forEach((c, i) => { cardEl(hide && i ? null : c, dr); if (!(hide && i)) countCard(c); });
+    if (ph) ph.forEach(c => { cardEl(c, pr); countCard(c); });
+    if (ph) info.textContent = `Você: ${val(ph)}${hide ? '' : ' · Casa: ' + val(dh)} · Aposta: ${bet}`;
+    paintExtra(); sync();
+  };
+  const betPhase = () => {
+    K.setScore(bank); ctl.innerHTML = ''; dh = ph = null; counted.clear(); hiLo = 0; bet = 0; show();
+    info.textContent = `Fichas: ${bank}. Faça sua aposta!`;
+    (tranquila ? [5, 10, 20] : [10, 25, 50]).forEach(b => {
+      const x = btn(ctl, coinIcon + ' ' + b, () => deal(b), 1); x.classList.add('chip-bet'); x.disabled = bank < b;
+    });
+    btn(ctl, 'Sair e salvar', () => K.over('Você saiu com ' + bank + ' fichas', bank));
+  };
+  const finish = (msg, mult) => {
+    bank += Math.round(bet * mult); K.setScore(bank); show(false);
+    info.textContent = msg + ` (${bank} fichas)`; ctl.innerHTML = '';
+    if (mult > 1) K.bump('vitorias', 1);
+    A.sfx(mult > 0 ? 'win' : 'lose'); if (mult > 2) A.fx.confetti(140, true);
+    if (bank < (tranquila ? 5 : 10)) return K.after(() => K.over('Faliu! 💸', bank), 1200);
+    btn(ctl, 'Próxima mão', betPhase, 1);
+  };
+  const deal = b => {
+    bet = b; bank -= b; d = deck(); counted.clear(); hiLo = 0;
+    ph = [d.pop(), d.pop()]; dh = [d.pop(), d.pop()]; A.sfx('click');
+    K.bump('maos', 1);
+    if (val(ph) == 21) { K.bump('blackjacks', 1); return finish('Blackjack! 🎉', 2.5); }
+    turn();
+  };
   const stand = () => { while (val(dh) < 17) dh.push(d.pop()); const p = val(ph), c = val(dh); c > 21 || p > c ? finish('Você venceu! 🎉', 2) : p == c ? finish('Empate', 1) : finish('A casa venceu', 0); };
-  const turn = () => { show(true); ctl.innerHTML = ''; btn(ctl, 'Pedir', () => { ph.push(d.pop()); A.sfx('click'); val(ph) > 21 ? (show(false), finish('Estourou! 💥', 0)) : turn(); }, 1); btn(ctl, 'Parar', stand); if (ph.length == 2 && bank >= bet) btn(ctl, 'Dobrar', () => { bank -= bet; bet *= 2; ph.push(d.pop()); val(ph) > 21 ? finish('Estourou! 💥', 0) : stand(); }); };
+  const turn = () => {
+    show(true); ctl.innerHTML = '';
+    btn(ctl, 'Pedir', () => { ph.push(d.pop()); A.sfx('click'); val(ph) > 21 ? (show(false), finish('Estourou! 💥', 0)) : turn(); }, 1);
+    btn(ctl, 'Parar', stand);
+    if (ph.length == 2 && bank >= bet) btn(ctl, 'Dobrar', () => { bank -= bet; bet *= 2; ph.push(d.pop()); val(ph) > 21 ? finish('Estourou! 💥', 0) : stand(); });
+  };
   betPhase();
 });
 
 // Guerra de Cartas: 26 rodadas, a carta maior leva; as vale 14.
 A.register('war', K => {
   const T = table(K, 'war', { icon: '⚔️', title: 'Guerra de Cartas', sub: 'Carta maior vence · Ás é a maior' });
+  const look = shopLook(K, T, { skinVar: '--card-back' });
+  const blitz = look.modo === 'modo-relampago';
+  const ROUNDS = blitz ? 13 : 26, PTS = blitz ? 2 : 1;
+  const hasReserva = K.shop.owns('carta-reserva');
+  const hasTruque = K.shop.owns('truque-as');
+  let reservaUsada = false, truqueUsado = false;
   const d = deck(), msg = A.el('div', 'msg', 'Carta maior vence a rodada. Ás é a maior!', T), a = row(T, 'VOCÊ'), b = row(T, 'CPU'); let me = 0, cpu = 0, n = 0;
-  const scoreEl = A.el('div', 'duel-score', '<span class="me">Você <b>0</b></span><span class="vs">×</span><span class="cpu"><b>0</b> CPU</span><span class="vs">·</span><span>Rodada <b>0</b>/26</span>', T);
+  const scoreEl = A.el('div', 'duel-score', '<span class="me">Você <b>0</b></span><span class="vs">×</span><span class="cpu"><b>0</b> CPU</span><span class="vs">·</span><span>Rodada <b>0</b>/' + ROUNDS + '</span>', T);
   const scoreVals = scoreEl.querySelectorAll('b');
+  const bonus = [];
+  if (hasReserva) bonus.push('🛡️ Carta de Reserva');
+  if (hasTruque) bonus.push('🎖️ Truque do Ás');
+  if (bonus.length) A.el('div', 'gt-note', 'Itens ativos: ' + bonus.join(' · '), T);
   const bt = btn(T, '🃏 Virar cartas', () => {
-    const x = d.pop(), y = d.pop(), vx = x.v == 1 ? 14 : x.v, vy = y.v == 1 ? 14 : y.v; a.innerHTML = ''; b.innerHTML = ''; cardEl(x, a); cardEl(y, b); n++; A.sfx('click');
-    if (vx > vy) { me++; K.setScore(me); msg.textContent = 'Você ganhou a rodada!'; A.sfx('coin'); } else if (vy > vx) { cpu++; msg.textContent = 'CPU ganhou a rodada'; } else msg.textContent = 'Empate!';
+    if (n >= ROUNDS) return;
+    const x = d.pop(), y = d.pop(), vx = x.v == 1 ? 14 : x.v, vy = y.v == 1 ? 14 : y.v;
+    a.innerHTML = ''; b.innerHTML = ''; cardEl(x, a); cardEl(y, b); n++; A.sfx('click');
+    K.bump('rodadas', 1);
+    if (vx > vy) { me += PTS; K.setScore(me); msg.textContent = 'Você ganhou a rodada!'; A.sfx('coin'); }
+    else if (vy > vx) {
+      if (hasReserva && !reservaUsada) { reservaUsada = true; msg.textContent = '🛡️ Carta de Reserva anulou a derrota!'; A.sfx('win'); }
+      else { cpu++; msg.textContent = 'CPU ganhou a rodada'; }
+    } else {
+      K.bump('empates', 1);
+      if (hasTruque && !truqueUsado) { truqueUsado = true; me += PTS; K.setScore(me); msg.textContent = '🎖️ Truque do Ás virou o empate em vitória!'; A.sfx('win'); }
+      else msg.textContent = 'Empate!';
+    }
     scoreVals[0].textContent = me; scoreVals[1].textContent = cpu; scoreVals[2].textContent = n;
-    if (!d.length) { bt.disabled = true; me > cpu ? K.over('Você venceu a guerra! ⚔️', me) : K.over(me == cpu ? 'Empate!' : 'CPU venceu', me, me <= cpu); } else msg.textContent += ` · Rodada ${n}/26`;
+    if (n >= ROUNDS) {
+      bt.disabled = true;
+      if (me > cpu) { K.bump('vitorias', 1); K.over('Você venceu a guerra! ⚔️', me); }
+      else K.over(me == cpu ? 'Empate!' : 'CPU venceu', me, me <= cpu);
+    } else msg.textContent += ` · Rodada ${n}/${ROUNDS}`;
   }, 1);
 });
 
 // Maior ou Menor: aposte se a proxima carta sera maior ou menor que a atual.
 A.register('hilo', K => {
   const T = table(K, 'hilo', { icon: '🔼', title: 'Maior ou Menor', sub: 'Acerte a próxima carta e mantenha a sequência' });
-  let d = deck(), cur = d.pop(), streak = 0; const msg = A.el('div', 'msg', 'A próxima carta é maior ou menor?', T), r = row(T, 'CARTA ATUAL'), ctl = A.el('div', 'btns', null, T);
+  const look = shopLook(K, T, { skinVar: '--card-back' });
+  const maratona = look.modo === 'modo-maratona';
+  const hasSeguro = K.shop.owns('seguro-hilo');
+  const hasCongelar = K.shop.owns('carta-congelada');
+  const MAX_ERROS = 3;
+  let d = deck(), cur = d.pop(), streak = 0, acertos = 0, best = 0, erros = 0, seguroUsado = false, congelarUsado = false;
+  const msg = A.el('div', 'msg', 'A próxima carta é maior ou menor?', T), r = row(T, 'CARTA ATUAL'), ctl = A.el('div', 'btns', null, T);
   const streakEl = A.el('div', 'duel-score', '<span class="me">Acertos <b>0</b></span><span class="vs">·</span><span>Sequência <b>0</b></span>', T);
   const streakVals = streakEl.querySelectorAll('b');
+  const bonus = [];
+  if (hasSeguro) bonus.push('🛡️ Seguro Hi-Lo');
+  if (hasCongelar) bonus.push('❄️ Carta Congelada');
+  if (bonus.length) A.el('div', 'gt-note', 'Itens ativos: ' + bonus.join(' · '), T);
   const show = () => { r.innerHTML = ''; cardEl(cur, r); };
+  const paint = () => { streakVals[0].textContent = acertos; streakVals[1].textContent = streak; };
   const go = hi => {
-    if (!d.length) d = deck(); const n = d.pop(), a = cur.v, b = n.v; cur = n; show();
+    if (K.dead) return;
+    if (!d.length) d = deck();
+    const n = d.pop(), a = cur.v, b = n.v; cur = n; show();
+    K.bump('rodadas', 1);
     if (a == b) { msg.textContent = 'Igual! Sem pontos.'; return; }
-    if ((b > a) == hi) { streak++; K.addScore(10); streakVals[0].textContent = Math.floor(K.score / 10); streakVals[1].textContent = streak; msg.textContent = 'Acertou! 🔥'; A.sfx('coin'); }
-    else K.over('Errou! Era ' + (b > a ? 'maior' : 'menor'));
+    if ((b > a) == hi) {
+      streak++; acertos++;
+      if (streak > best) { K.bump('sequencia', streak - best); best = streak; }
+      K.bump('acertos', 1);
+      K.addScore(maratona ? 5 : 10);
+      paint(); msg.textContent = 'Acertou! 🔥'; A.sfx('coin');
+      if (maratona && acertos >= 10) K.over('Maratona vencida! 🔥', K.score);
+      return;
+    }
+    if (hasSeguro && !seguroUsado) {
+      seguroUsado = true; streak = 0; paint();
+      msg.textContent = '🛡️ Seguro Hi-Lo ativou! Continue.'; A.sfx('win');
+      return;
+    }
+    if (maratona && erros < MAX_ERROS - 1) {
+      erros++; streak = 0; paint();
+      msg.textContent = 'Errou! Restam ' + (MAX_ERROS - erros) + ' erro(s).'; A.sfx('hit');
+      return;
+    }
+    K.over('Errou! Era ' + (b > a ? 'maior' : 'menor') + '. Sequência de ' + streak + '.', K.score);
+  };
+  const congelar = () => {
+    if (congelarUsado || K.dead) return;
+    congelarUsado = true; if (!d.length) d = deck(); cur = d.pop(); show();
+    K.bump('rodadas', 1); msg.textContent = '❄️ Carta trocada sem arriscar.'; A.sfx('click');
+    const b = ctl.querySelector('[data-congelar]'); if (b) b.disabled = true;
   };
   btn(ctl, '⬆ Maior', () => go(true), 1); btn(ctl, '⬇ Menor', () => go(false));
+  if (hasCongelar) { const b = btn(ctl, '❄️ Congelar', congelar); b.dataset.congelar = '1'; }
   K.onKey(code => {
     if (code === 'ArrowUp' || code === 'w' || code === 'W') go(true);
     if (code === 'ArrowDown' || code === 's' || code === 'S') go(false);
   });
-  show();
+  show(); paint();
 });
 
 // Caca-Niquel: tres rolos animados, fichas ficticias e tabela de pagamentos.
 A.register('slots', K => {
   const T = table(K, 'slots', { icon: '🎰', title: 'Caça-Níquel', sub: 'Três iguais pagam alto' });
-  const S = ['🍒', '🍋', '🔔', '⭐', '7️⃣'], PAY = { '🍒': 50, '🍋': 30, '🔔': 60, '⭐': 100, '7️⃣': 200 }; let bank = 100, spinning = false; K.setScore(bank);
+  const look = shopLook(K, T, { skinVar: '--slot-frame' });
+  const relampago = look.modo === 'modo-relampago';
+  const hasHistory = K.shop.owns('historico-giros');
+  const hasCounter = K.shop.owns('contador-premios');
+  A.el('div', 'gt-note', 'Simulação com fichas fictícias · sem dinheiro real.', T);
+  const S = ['🍒', '🍋', '🔔', '⭐', '7️⃣'], PAY = { '🍒': 50, '🍋': 30, '🔔': 60, '⭐': 100, '7️⃣': 200 };
+  let bank = 100, spinning = false, totalWon = 0, hist = []; K.setScore(bank);
   const info = A.el('div', 'msg', 'Cada giro custa 10 fichas. Três iguais pagam muito!', T);
-  const bankEl = A.el('div', 'casino-bank', '<span class="cb-item"><small>Fichas</small><b data-bank>100</b></span><span class="cb-item"><small>Giro</small><b>10</b></span>', T);
+  const bankEl = A.el('div', 'casino-bank',
+    '<span class="cb-item"><small>Fichas</small><b data-bank>100</b></span>' +
+    '<span class="cb-item"><small>Giro</small><b>10</b></span>' +
+    (hasCounter ? '<span class="cb-item"><small>Ganhos</small><b data-won>0</b></span>' : ''), T);
   const bankVal = bankEl.querySelector('[data-bank]');
+  const wonVal = bankEl.querySelector('[data-won]');
+  const histEl = hasHistory ? A.el('div', 'paytable', 'Últimos giros: —', T) : null;
   A.el('div', 'paytable', '🍒 50 · 🍋 30 · 🔔 60 · ⭐ 100 · 7️⃣ 200 · dois iguais 15', T);
   const machine = A.el('div', 'slots', null, T);
   const avail = Math.max(200, T.clientWidth - 40), rw = Math.max(50, Math.min(84, Math.floor((avail - 40) / 3))), rh = Math.round(rw * 1.24);
@@ -148,7 +311,11 @@ A.register('slots', K => {
   const end = res => {
     spinning = false; machine.classList.remove('spinning'); let w = 0;
     if (res[0] == res[1] && res[1] == res[2]) w = PAY[res[0]]; else if (res[0] == res[1] || res[1] == res[2] || res[0] == res[2]) w = 15;
-    bank += w; K.setScore(bank); bankVal.textContent = bank;
+    bank += w; totalWon += w; K.setScore(bank); bankVal.textContent = bank;
+    if (wonVal) wonVal.textContent = totalWon;
+    if (w) K.bump('premios', 1);
+    if (res[0] == '7️⃣' && res[1] == '7️⃣' && res[2] == '7️⃣') K.bump('jackpots', 1);
+    if (histEl) { hist = [res.join(' ')].concat(hist).slice(0, 12); histEl.textContent = 'Últimos giros: ' + hist.join(' · '); }
     info.innerHTML = w ? `🎉 <b style="color:#3ddc84">+${w} fichas!</b>` : 'Não foi dessa vez…';
     A.sfx(w ? 'win' : 'lose'); sp.disabled = false; leave.disabled = false;
     if (w) {
@@ -160,74 +327,125 @@ A.register('slots', K => {
     if (bank < 10) K.after(() => K.over('Faliu! 💸', bank), 1000);
   };
   sp.onclick = () => {
-    if (spinning || bank < 10) return; spinning = true; bank -= 10; K.setScore(bank); bankVal.textContent = bank; sp.disabled = true; leave.disabled = true; machine.classList.add('spinning');
+    if (spinning || bank < 10) return;
+    spinning = true; bank -= 10; K.setScore(bank); bankVal.textContent = bank;
+    sp.disabled = true; leave.disabled = true; machine.classList.add('spinning');
+    K.bump('giros', 1);
     const res = [A.pick(S), A.pick(S), A.pick(S)];
     const tick = K.every(() => A.sfx('step'), 80);
+    const base = relampago ? 420 : 850, gap = relampago ? 170 : 380;
     reels.forEach((reel, i) => {
       const strip = []; for (let k = 0; k < 14; k++) strip.push(A.pick(S)); strip.push(res[i]);
       reel.st.style.transition = 'none'; reel.st.style.transform = 'translateY(0)';
       reel.st.innerHTML = strip.map(s => `<div style="height:${rh}px;font-size:${rw * .64}px">${s}</div>`).join('');
       void reel.st.offsetHeight;
-      const dur = 850 + i * 380;
+      const dur = base + i * gap;
       reel.st.style.transition = `transform ${dur}ms cubic-bezier(.15,.8,.15,1)`;
       reel.st.style.transform = `translateY(${-(strip.length - 1) * rh}px)`;
     });
-    K.after(() => { clearInterval(tick); end(res); }, 850 + 2 * 380 + 140);
+    K.after(() => { clearInterval(tick); end(res); }, base + 2 * gap + 140);
   };
   leave.onclick = () => K.over('Você saiu com ' + bank + ' fichas', bank);
 });
 
 // Porquinho: role o dado 3D, acumule pontos e nao tire 1; primeiro a 50 vence.
 A.register('pig', K => {
-  const T = table(K, 'pig', { icon: '🐷', title: 'Porquinho (Pig)', sub: 'Role o dado · primeiro a 50 vence' });
-  let me = 0, cpu = 0, turn = 0, tp = 0, busy = false; const TARGET = 50;
+  const T = table(K, 'pig', { icon: '🐷', title: 'Porquinho (Pig)', sub: 'Role o dado · primeiro ao alvo vence' });
+  const look = shopLook(K, T, { skinVar: '--dice-face' });
+  const curral = look.modo === 'modo-curral';
+  const hasSegunda = K.shop.owns('segunda-chance');
+  const hasColheita = K.shop.owns('colheita');
+  const TARGET = curral ? 30 : 50;
+  let me = 0, cpu = 0, turn = 0, tp = 0, busy = false, segundaUsada = false, colheitaUsada = false;
   const info = A.el('div', 'msg', '', T);
   const scoreEl = A.el('div', 'casino-bank', '<span class="cb-item"><small>Você</small><b data-me>0</b></span><span class="cb-item"><small>CPU</small><b data-cpu>0</b></span><span class="cb-item"><small>Rodada</small><b data-tp>0</b></span>', T);
   const meVal = scoreEl.querySelector('[data-me]'), cpuVal = scoreEl.querySelector('[data-cpu]'), tpVal = scoreEl.querySelector('[data-tp]');
   const tray = A.el('div', 'dice-tray', null, T);
   const die = makeDie(96); die.el.style.margin = '6px auto'; tray.appendChild(die.el);
   const ctl = A.el('div', 'btns', null, T);
+  const extras = () => {
+    const parts = [];
+    if (hasSegunda && !segundaUsada) parts.push('🛡️ Segunda Chance pronta');
+    if (hasColheita && !colheitaUsada) parts.push('🌾 Colheita pronta');
+    return parts.length ? ' · ' + parts.join(' · ') : '';
+  };
   const upd = () => {
-    info.textContent = `Primeiro a ${TARGET} vence · Rodada vale ${tp} ponto${tp === 1 ? '' : 's'}`;
+    info.textContent = `Primeiro a ${TARGET} vence · Rodada vale ${tp} ponto${tp === 1 ? '' : 's'}${extras()}`;
     meVal.textContent = me; cpuVal.textContent = cpu; tpVal.textContent = tp;
   };
-  const end = who => { if (who) { A.sfx('lose'); K.over('A CPU venceu 🤖'); } else { K.addScore(1); A.sfx('win'); K.over('Você venceu! 🐷'); } };
-  const roll = who => { const r = A.rand(1, 6); die.set(r, true); A.sfx('click'); if (r == 1) { tp = 0; return false; } tp += r; return true; };
-  const hold = () => { if (turn == 0) me += tp; else cpu += tp; tp = 0; if (me >= TARGET) return end(0); if (cpu >= TARGET) return end(1); turn = 1 - turn; upd(); if (turn) cpuTurn(); };
+  const end = who => {
+    if (who) { A.sfx('lose'); K.over('A CPU venceu 🤖'); }
+    else { K.bump('vitorias', 1); K.addScore(1); A.sfx('win'); K.over('Você venceu! 🐷'); }
+  };
+  const roll = who => {
+    const r = A.rand(1, 6); die.set(r, true); A.sfx('click');
+    K.bump('rodadas', 1);
+    if (r == 1) {
+      if (who === 0 && hasSegunda && !segundaUsada) {
+        segundaUsada = true; info.textContent = '🛡️ Segunda Chance: o 1 não zerou a rodada!';
+        return true;
+      }
+      tp = 0; return false;
+    }
+    tp += r; return true;
+  };
+  const hold = () => {
+    let pts = tp;
+    if (turn === 0 && hasColheita && !colheitaUsada && pts > 0) { colheitaUsada = true; pts *= 2; }
+    if (turn == 0) { me += pts; K.bump('pontos', pts); } else cpu += pts;
+    tp = 0;
+    if (me >= TARGET) return end(0);
+    if (cpu >= TARGET) return end(1);
+    turn = 1 - turn; upd(); if (turn) cpuTurn();
+  };
   const cpuTurn = () => { busy = true; K.after(function step() { if (!roll(1)) { turn = 0; busy = false; upd(); return; } upd(); if (tp >= 18 || cpu + tp >= TARGET) { K.after(() => { busy = false; hold(); }, 500); } else K.after(step, 600); }, 700); };
-  btn(ctl, '🎲 Rolar', () => { if (busy || turn) return; if (!roll(0)) { turn = 1; upd(); cpuTurn(); } else upd(); }, 1); btn(ctl, '✋ Guardar', () => { if (!busy && !turn && tp) hold(); }); upd();
+  btn(ctl, '🎲 Rolar', () => { if (busy || turn) return; if (!roll(0)) { turn = 1; upd(); cpuTurn(); } else upd(); }, 1);
+  btn(ctl, '✋ Guardar', () => { if (!busy && !turn && tp) hold(); });
+  upd();
 });
 
 // Cara ou Coroa: moeda 3D animada, sequencia, historico e mesa tematica.
 A.register('coinflip', K => {
   const T = table(K, 'coinflip', { icon: '🪙', title: 'Cara ou Coroa', sub: 'Acerte em sequência e bata seu recorde' });
+  const look = shopLook(K, T, { skinVar: '--coin-face' });
+  const maratona = look.modo === 'modo-maratona';
+  const hasSorte = K.shop.owns('cara-sorte');
+  const hasDobro = K.shop.owns('moeda-dobro');
+  const MAX_ERROS = 3;
   const panel = A.el('div', 'coin-panel', null, T);
   const msg = A.el('div', 'msg', 'Cara ou coroa? Acerte em sequência!', panel);
   const stats = A.el('div', 'coin-stats', null, panel);
   const streakEl = A.el('span', 'coin-stat', '<small>Sequência</small><b>0</b>', stats);
   const bestEl = A.el('span', 'coin-stat', '<small>Recorde</small><b>0</b>', stats);
   const triesEl = A.el('span', 'coin-stat', '<small>Giros</small><b>0</b>', stats);
+  const bonus = [];
+  if (hasSorte) bonus.push('🛡️ Cara da Sorte');
+  if (hasDobro) bonus.push('🪙 Moeda em Dobro');
+  if (bonus.length) A.el('div', 'coin-empty', 'Itens ativos: ' + bonus.join(' · '), panel);
   const stageEl = A.el('div', 'coin-stage', null, panel);
   const c = A.el('div', 'coin3d', null, stageEl);
-  A.el('div', 'coin-face front', '<span class="coin-emoji">👑</span><img class="coin-logo" src="images/gpweb.png" alt=""><b>CARA</b>', c);
-  A.el('div', 'coin-face back', '<span class="coin-emoji">🔱</span><img class="coin-logo" src="images/gpweb.png" alt=""><b>COROA</b>', c);
+  A.el('div', 'coin-face front', '<span class="coin-emoji">👑</span><img class="coin-logo" src="images/gpweb.webp" alt=""><b>CARA</b>', c);
+  A.el('div', 'coin-face back', '<span class="coin-emoji">🔱</span><img class="coin-logo" src="images/gpweb.webp" alt=""><b>COROA</b>', c);
   const historyEl = A.el('div', 'coin-history', null, panel);
   const ctl = A.el('div', 'btns coin-actions', null, T);
-  let rot = 0, busy = false, best = 0, tries = 0, history = [];
+  let rot = 0, busy = false, best = 0, tries = 0, streak = 0, acertos = 0, erros = 0, history = [];
+  let sorteUsada = false, dobroUsado = false;
   const paint = () => {
-    streakEl.querySelector('b').textContent = K.score;
+    streakEl.querySelector('b').textContent = streak;
     bestEl.querySelector('b').textContent = best;
     triesEl.querySelector('b').textContent = tries;
     historyEl.innerHTML = history.length
       ? history.map((item, i) => '<span class="coin-chip ' + (item.win ? 'win' : 'lose') + '">' + item.label + '</span>').join('')
       : '<span class="coin-empty">Os últimos giros aparecem aqui.</span>';
   };
+  const fim = r => K.over('Você acertou ' + acertos + ' no total' +
+    (streak ? ' (sequência de ' + streak + ')' : '') + '. Deu ' + (r ? 'coroa' : 'cara') + '.', K.score);
   const flip = pick => {
-    if (busy) return;
+    if (busy || K.dead) return;
     busy = true;
     const r = A.rand(0, 1);
     const label = r ? '🔱 Coroa' : '👑 Cara';
-    tries++;
+    tries++; K.bump('giros', 1);
     rot = rot - (rot % 360) + 1080 + (r ? 180 : 0);
     c.classList.remove('landed');
     c.classList.add('tossing');
@@ -240,17 +458,34 @@ A.register('coinflip', K => {
       const win = r === pick;
       history = [{ label, win }].concat(history).slice(0, 8);
       if (win) {
-        K.addScore(1);
-        best = Math.max(best, K.score);
-        msg.textContent = K.score > 1 ? 'Acertou de novo! 🔥 Sequência de ' + K.score : 'Acertou! 🍀';
+        streak++; acertos++;
+        if (streak > best) { K.bump('sequencia', streak - best); best = streak; }
+        K.bump('acertos', 1);
+        let pts = 1;
+        if (hasDobro && !dobroUsado) { pts = 2; dobroUsado = true; }
+        K.addScore(pts);
+        msg.textContent = streak > 1 ? 'Acertou de novo! 🔥 Sequência de ' + streak : 'Acertou! 🍀';
         A.sfx('coin');
-        if (K.score % 5 === 0) A.fx.confetti(110, true);
+        if (streak % 5 === 0) A.fx.confetti(110, true);
+        if (maratona && acertos >= 10) return K.after(() => K.over('Maratona vencida! 🪙', K.score), 500);
       } else {
+        if (hasSorte && !sorteUsada) {
+          sorteUsada = true; streak = 0;
+          msg.textContent = '🛡️ Cara da Sorte salvou a sequência!';
+          A.sfx('win'); paint(); return;
+        }
+        if (maratona && erros < MAX_ERROS - 1) {
+          erros++; streak = 0;
+          msg.textContent = 'Deu ' + (r ? 'coroa' : 'cara') + '. Restam ' + (MAX_ERROS - erros) + ' erro(s).';
+          A.sfx('hit'); paint(); return;
+        }
         msg.textContent = 'Deu ' + (r ? 'coroa' : 'cara') + '. Fim da sequência!';
         A.sfx('lose');
+        paint();
+        K.after(() => fim(r), 900);
+        return;
       }
       paint();
-      if (!win) K.after(() => K.over('Você acertou ' + K.score + ' seguida' + (K.score === 1 ? '' : 's') + '. Deu ' + (r ? 'coroa' : 'cara') + '.', K.score), 900);
     }, 760);
   };
   [['👑 Cara', 0], ['🔱 Coroa', 1]].forEach(([t, v]) => btn(ctl, t, () => flip(v), 1));
@@ -264,11 +499,16 @@ A.register('coinflip', K => {
 // Roleta europeia: 37 numeros, apostas em cor/par/faixa/numero e roda animada.
 A.register('roulette', K => {
   const T = table(K, 'roulette', { icon: '🎡', title: 'Roleta Europeia', sub: 'Aposte na cor, par ou número e gire a roda' });
+  const look = shopLook(K, T, { skinColors: true });
+  const veloz = look.modo === 'modo-veloz';
+  const hasMemoria = K.shop.owns('memoria-roda');
+  const hasFavorita = K.shop.owns('aposta-favorita');
+  A.el('div', 'gt-note', 'Simulação com fichas fictícias · sem dinheiro real.', T);
   const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
   const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
   const STEP = Math.PI * 2 / 37, TAU = Math.PI * 2, C = 200, RW = 185;
   const colorOf = n => n === 0 ? 'zero' : RED.has(n) ? 'red' : 'black';
-  let bank = 500, bets = {}, chip = 25, spinning = false, angle = -Math.PI / 2, anim = null, hist = [];
+  let bank = 500, bets = {}, chip = 25, spinning = false, angle = -Math.PI / 2, anim = null, hist = [], ultimaAposta = {};
   K.setScore(bank);
 
   const wrap = A.el('div', 'rl', null, T);
@@ -285,6 +525,7 @@ A.register('roulette', K => {
   const spinBtn = A.el('button', 'gb pri', '🎡 GIRAR', ctl);
   const clearBtn = A.el('button', 'gb', 'Limpar', ctl);
   const leaveBtn = A.el('button', 'gb', 'Sair', ctl);
+  const repeatBtn = hasFavorita ? A.el('button', 'gb', '↺ Repetir', ctl) : null;
   const board = A.el('div', 'rl-board', null, T);
 
   const spots = {};
@@ -358,10 +599,13 @@ A.register('roulette', K => {
   }
   function finish(n) {
     spinning = false; spinBtn.disabled = false; clearBtn.disabled = false; leaveBtn.disabled = false;
+    if (repeatBtn) repeatBtn.disabled = false;
     let win = 0; const won = [];
     for (const key in bets) { const w = resolve(key, n); if (w) { win += w; won.push(key); } }
     bank += win; K.setScore(bank);
-    hist.unshift(n); hist = hist.slice(0, 12);
+    K.bump('giros', 1);
+    if (win) { K.bump('vitorias', 1); K.bump('premios', win); }
+    hist.unshift(n); hist = hist.slice(0, hasMemoria ? 24 : 12);
     histEl.innerHTML = hist.map(x => `<span class="rl-h ${colorOf(x)}">${x}</span>`).join('');
     won.forEach(key => { const el = spots[key]; if (!el) return; el.classList.remove('win'); void el.offsetWidth; el.classList.add('win'); K.after(() => el.classList.remove('win'), 900); });
     bets = {}; paint();
@@ -374,9 +618,11 @@ A.register('roulette', K => {
     if (spinning) return;
     if (!total()) { resultEl.textContent = 'Faça uma aposta primeiro!'; A.sfx('hit'); return; }
     spinning = true; spinBtn.disabled = true; clearBtn.disabled = true; leaveBtn.disabled = true;
+    if (repeatBtn) repeatBtn.disabled = true;
+    ultimaAposta = Object.assign({}, bets);
     const n = A.rand(0, 36), idx = ORDER.indexOf(n), base = -idx * STEP;
     let delta = base - (angle % TAU); delta = ((delta % TAU) + TAU) % TAU;
-    anim = { t: 0, dur: 4.2, from: angle, to: angle + (4 + A.rand(0, 2)) * TAU + delta, n };
+    anim = { t: 0, dur: veloz ? 2.2 : 4.2, from: angle, to: angle + (4 + A.rand(0, 2)) * TAU + delta, n };
     resultEl.textContent = 'A bola está girando…';
   }
   function draw() {
@@ -393,6 +639,13 @@ A.register('roulette', K => {
     g.beginPath(); g.moveTo(C, 6); g.lineTo(C - 13, 30); g.lineTo(C + 13, 30); g.closePath(); g.fillStyle = '#ffd23f'; g.fill();
   }
   spinBtn.onclick = spin; clearBtn.onclick = clearBets;
+  if (repeatBtn) repeatBtn.onclick = () => {
+    if (spinning) return;
+    const need = Object.values(ultimaAposta).reduce((s, v) => s + v, 0);
+    if (!need) { resultEl.textContent = 'Nenhuma aposta anterior para repetir.'; A.sfx('hit'); return; }
+    if (bank < need) { resultEl.textContent = 'Fichas insuficientes para repetir a aposta.'; A.sfx('hit'); return; }
+    bank -= need; bets = Object.assign({}, ultimaAposta); A.sfx('coin'); paint();
+  };
   leaveBtn.onclick = () => K.over('Você saiu com ' + bank + ' fichas', bank);
   K.onKey(c => { if (c === 'Space') spin(); });
   paint(); draw();
@@ -410,9 +663,16 @@ A.register('roulette', K => {
 // Dados Poker: cinco dados 3D, tres rolagens e oito categorias de pontuacao.
 A.register('dados', K => {
   const T = table(K, 'dados', { icon: '🎲', title: 'Dados Poker', sub: 'Cinco dados · três rolagens · oito categorias' });
+  const look = shopLook(K, T, { skinVar: '--dice-face' });
+  const sprint = look.modo === 'modo-sprint';
+  const hasQuarta = K.shop.owns('quarta-rolagem');
+  const hasReserva = K.shop.owns('dado-reserva');
+  const MAX_ROLLS = (sprint ? 1 : 3) + (hasQuarta ? 1 : 0);
+  const MULT = sprint ? 1.5 : 1;
   const CAT = [['Par', '👯', d => { for (let v = 6; v >= 1; v--) if (d.filter(x => x == v).length >= 2) return v * 2; return 0; }], ['Dois pares', '👬', d => { const p = [1, 2, 3, 4, 5, 6].filter(v => d.filter(x => x == v).length >= 2); return p.length >= 2 ? p.reduce((s, v) => s + v * 2, 0) : 0; }], ['Trinca', '🎯', d => { for (let v = 6; v >= 1; v--) if (d.filter(x => x == v).length >= 3) return v * 3; return 0; }], ['Sequência (30)', '🪜', d => { const s = [...new Set(d)].sort().join(''); return /12345|23456/.test(s) ? 30 : 0; }], ['Full house (25)', '🏠', d => { const c = [1, 2, 3, 4, 5, 6].map(v => d.filter(x => x == v).length); return c.includes(3) && c.includes(2) ? 25 : 0; }], ['Quadra (40)', '💥', d => [1, 2, 3, 4, 5, 6].some(v => d.filter(x => x == v).length >= 4) ? 40 : 0], ['Yahtzee (50)', '🏆', d => d.every(x => x == d[0]) ? 50 : 0], ['Soma', '➕', d => d.reduce((a, b) => a + b)]];
-  let d = Array.from({ length: 5 }, () => A.rand(1, 6)), hold = [0, 0, 0, 0, 0], rolls = 0, used = {}, turns = 0, busy = false;
-  const info = A.el('div', 'msg', 'Role até 3 vezes, toque nos dados para segurar e escolha uma categoria.', T);
+  const scoreOf = i => Math.round(CAT[i][2](d) * MULT);
+  let d = Array.from({ length: 5 }, () => A.rand(1, 6)), hold = [0, 0, 0, 0, 0], rolls = 0, used = {}, turns = 0, busy = false, reservaUsada = false;
+  const info = A.el('div', 'msg', `Role até ${MAX_ROLLS} vez${MAX_ROLLS === 1 ? '' : 'es'}, toque nos dados para segurar e escolha uma categoria.`, T);
   const stats = A.el('div', 'dice-stats', null, T);
   const statBox = (label, icon) => {
     const w = A.el('div', 'dice-stat', `<small>${icon} ${label}</small><b>0</b>`, stats);
@@ -431,6 +691,7 @@ A.register('dados', K => {
   });
   const heldHint = A.el('div', 'dice-hint', 'Toque num dado para segurá-lo entre as rolagens.', tray);
   const rb = A.el('button', 'gb pri', '🎲 Rolar', T);
+  const reserve = hasReserva ? A.el('button', 'gb', '🎲 Dado Reserva', T) : null;
   const cat = A.el('div', 'dice-cats', null, T);
   const cs = CAT.map((c, i) => { const b = A.el('button', 'score-cat', '', cat); b.onclick = () => pick(i); return b; });
   const draw = () => {
@@ -438,11 +699,12 @@ A.register('dados', K => {
       die.el.classList.toggle('held', !!hold[i]);
       die.el.dataset.held = hold[i] ? 'SEGURO' : '';
     });
-    dots.innerHTML = [0, 1, 2].map(n => '<i class="' + (n < rolls ? 'used' : '') + '"></i>').join('');
-    rb.textContent = rolls >= 3 ? '🎲 Sem rolagens' : `🎲 Rolar (${3 - rolls})`;
-    rb.disabled = rolls >= 3 || busy;
+    dots.innerHTML = Array.from({ length: MAX_ROLLS }, (_, n) => '<i class="' + (n < rolls ? 'used' : '') + '"></i>').join('');
+    rb.textContent = rolls >= MAX_ROLLS ? '🎲 Sem rolagens' : `🎲 Rolar (${MAX_ROLLS - rolls})`;
+    rb.disabled = rolls >= MAX_ROLLS || busy;
+    if (reserve) reserve.disabled = reservaUsada || !rolls || busy || K.dead;
     cs.forEach((b, i) => {
-      const sc = used[i], active = rolls > 0 && sc == null && !busy, pts = CAT[i][2](d);
+      const sc = used[i], active = rolls > 0 && sc == null && !busy, pts = scoreOf(i);
       b.disabled = !active; b.classList.toggle('pri', active && pts > 0);
       b.classList.toggle('done', sc != null);
       b.innerHTML = '<span class="sc-ico">' + CAT[i][1] + '</span>' +
@@ -450,19 +712,29 @@ A.register('dados', K => {
         (sc != null ? '<small class="sc-done">+' + sc + ' pts</small>' : rolls ? '<small class="' + (pts ? 'sc-pts' : 'sc-zero') + '">' + pts + ' pts</small>' : '<small class="sc-zero">—</small>') +
         '</span>';
     });
-    totalEl.textContent = K.score; roundEl.textContent = Math.min(turns + 1, CAT.length) + '/' + CAT.length; rollEl.textContent = rolls + '/3';
+    totalEl.textContent = K.score; roundEl.textContent = Math.min(turns + 1, CAT.length) + '/' + CAT.length; rollEl.textContent = rolls + '/' + MAX_ROLLS;
   };
   const roll = () => {
-    if (rolls >= 3 || busy || K.dead) return;
+    if (rolls >= MAX_ROLLS || busy || K.dead) return;
     busy = true; A.sfx('click'); diceRow.classList.add('rolling');
     const next = d.map((v, i) => hold[i] ? v : A.rand(1, 6));
     dice.forEach((die, i) => { if (!hold[i]) die.set(next[i], true); });
     d = next; rolls++; draw();
     K.after(() => { busy = false; diceRow.classList.remove('rolling'); draw(); }, 760);
   };
+  const reserva = () => {
+    if (!hasReserva || reservaUsada || busy || !rolls || K.dead) return;
+    reservaUsada = true; A.sfx('click'); diceRow.classList.add('rolling');
+    const next = d.map((v, i) => hold[i] ? v : A.rand(1, 6));
+    dice.forEach((die, i) => { if (!hold[i]) die.set(next[i], true); });
+    d = next; draw();
+    K.after(() => { diceRow.classList.remove('rolling'); draw(); }, 760);
+  };
   const pick = i => {
     if (rolls <= 0 || used[i] != null || busy) return;
-    const pts = CAT[i][2](d); used[i] = pts; K.addScore(pts); A.sfx(pts ? 'coin' : 'hit');
+    const pts = scoreOf(i); used[i] = pts; K.addScore(pts); A.sfx(pts ? 'coin' : 'hit');
+    K.bump('rodadas', 1); K.bump('pontos', pts);
+    if (i === 6 && pts > 0) K.bump('yahtzees', 1);
     if (pts >= 30) A.fx.confetti(110, true);
     rolls = 0; hold = [0, 0, 0, 0, 0]; turns++;
     draw();
@@ -470,6 +742,7 @@ A.register('dados', K => {
     else info.textContent = pts ? `+${pts} pontos! Role novamente.` : 'Zero pontos… tente outra categoria.';
   };
   rb.onclick = roll;
+  if (reserve) reserve.onclick = reserva;
   K.onKey(code => {
     if (code === 'r' || code === 'R' || code === 'Space') roll();
     const n = Number(code);
@@ -480,6 +753,7 @@ A.register('dados', K => {
 
 A.register('solitaire', K => {
   K.low = true; K.fmt = n => n + ' mov.';
+  const coinIcon = A.economy ? A.economy.currencyIcon('solitaire') : '🃏';
   const hasRebuy = K.shop.owns('reembaralho');
   const hasUndo = K.shop.owns('desfazer');
   const modo = K.shop.equipped('modo');
@@ -520,7 +794,7 @@ A.register('solitaire', K => {
   const DECKS = A.cardDecks || [{
     id: 'classic', name: 'Clássico', cost: 0,
     face: 'linear-gradient(155deg,#fff,#e8ebf6)',
-    back: A.cardBack || 'url(../images/gpweb.png) center 44%/66% no-repeat, radial-gradient(circle at 50% 28%,#24356f,#070a1a 74%)',
+    back: A.cardBack || 'url(../images/gpweb.webp) center 44%/66% no-repeat, radial-gradient(circle at 50% 28%,#24356f,#070a1a 74%)',
     ink: '#14172a', red: '#d21f3c'
   }];
   const deckId = A.store.get('sol:deck', 'classic');
@@ -599,7 +873,7 @@ A.register('solitaire', K => {
     const L = CAMPAIGN[level];
     const passText = passesLeft == null ? 'reembaralhe ∞' : 'reembaralhe ' + passesLeft;
     const extras = [hasRebuy ? '+2 ↻' : '', hasUndo ? '↶400' : '', classic ? 'Clássica' : '', vegas ? 'Vegas' : '', zen ? 'Zen' : ''].filter(Boolean).join(' · ');
-    info.innerHTML = `<b>Fase ${level + 1}/40</b> · ${TIER[L.tier]} · compre ${drawCount} · ${passText}${extras ? ' · ' + extras : ''} · <b>${moves}</b> mov. · 🪙 <b class="sol-coin">${A.economy ? A.economy.balance('solitaire') : 0}</b>`;
+    info.innerHTML = `<b>Fase ${level + 1}/40</b> · ${TIER[L.tier]} · compre ${drawCount} · ${passText}${extras ? ' · ' + extras : ''} · <b>${moves}</b> mov. · ${coinIcon} <b class="sol-coin">${A.economy ? A.economy.balance('solitaire') : 0}</b>`;
     K.setScore(baseMoves + moves);
   };
   const canRun = (col, index) => {
@@ -759,7 +1033,7 @@ A.register('solitaire', K => {
     const coinEl = sol.querySelector('.sol-coin');
     if (coinEl) {
       const rect = coinEl.getBoundingClientRect();
-      A.fx.floatText('+' + reward + ' 🪙', rect.left + rect.width / 2, rect.top, '#ffd23f');
+      A.fx.floatText('+' + reward + ' ' + coinIcon, rect.left + rect.width / 2, rect.top, '#ffd23f');
     }
 
     if (level === CAMPAIGN.length - 1) {

@@ -57,16 +57,18 @@ Pendências da Fase 1 (para fechar antes de replicar em massa):
 
 ## Fase 2 — Dez jogos carro-chefe
 
-Status em 2026-11-28: **2 de 10 concluídos**. O fluxo transversal de modos
+Status em 2026-11-29: **4 de 10 concluídos**. O fluxo transversal de modos
 (Novo jogo / Continuar / Sobrevivência) e a escolha de dificuldade antes da
-partida também foram concluídos nesta data.
+partida também foram concluídos. A infraestrutura P1 (lint, CI, divisão do
+`arcade1.js` e remoção do `powerups.js`) e os passes P2 (foco, efeitos,
+partículas, tutorial com destaque e calibração) entraram em seguida.
 
 | # | Jogo | Status | Entrega principal |
 |---|---|---|---|
 | 1 | Cobrinha | concluído | biomas, pedras, caçador, portais, maçã podre, chefes 10/20/30/40, metas alternadas, ajuda adaptativa |
 | 2 | Pássaro Saltitante | concluído | 5 biomas, correntes de ar, canos móveis, penas douradas, Corvo Rei 10/20/30/40, ajuda adaptativa |
-| 3 | Dino Corredor | próximo | — |
-| 4 | Quebra-Tijolos | pendente | — |
+| 3 | Dino Corredor | concluído | 5 biomas, aves, pedras, crateras, meteoros, fósseis, Rex Sombrio 10/20/30/40, loja própria e ajuda adaptativa |
+| 4 | Quebra-Tijolos | concluído | tijolos resistentes/explosivos/móveis/blindados/indestrutíveis/regenerativos, itens que caem, chefes 10/20/30/40, modo Caos, ajuda adaptativa |
 | 5 | Blocos Caindo | pendente | — |
 | 6 | Come-Come | pendente | — |
 | 7 | Invasores do Espaço | pendente | — |
@@ -78,12 +80,80 @@ Para cada jogo: manifesto completo, loja própria, tutorial, conquistas,
 campanha com novidade mecânica a cada 5–10 fases, arte própria, áudio sintetizado
 com variação, capa 16:9/1:1 e teste de 10 minutos no celular.
 
-A Cobrinha e o Pássaro ainda dependem de teste manual em celular real e de capas
-16:9/1:1 (previstas para a Fase 4, junto com a home visual). O checklist da
-seção 8 foi aplicado aos dois jogos; os itens não executáveis neste ambiente
-estão anotados no relatório da fase. O Pássaro ganhou teste próprio
-(`npm run flappy`) cobrindo os blocos de mecânica, sobrevivência, dificuldade e
+A Cobrinha, o Pássaro, o Dino e o Quebra-Tijolos ainda dependem de teste manual
+em celular real e de capas 16:9/1:1 (previstas para a Fase 4, junto com a home
+visual). O checklist da seção 8 foi aplicado aos quatro jogos; os itens não
+executáveis neste ambiente estão em "Pendente de teste manual". Cada um tem
+teste próprio (`npm run snake`, `npm run flappy`, `npm run dino`,
+`npm run breakout`) cobrindo mecânica, sobrevivência, dificuldade, loja e
 manifesto.
+
+## Loop P3 — Lote Cartas & Sorte (concluído em 2026-11-29)
+
+Primeiro lote do loop de jogos legados. Oito títulos de `js/games/cards.js`
+ganharam manifesto rico, loja própria, tutorial, desafios, conquistas e efeitos
+reais, sem sair do arquivo atual.
+
+| Jogo | Moeda | Itens | Métricas |
+|---|---|---:|---|
+| Vinte e Um | Fichas de 21 | 6 | mãos, vitórias, blackjacks |
+| Guerra | Medalhas | 6 | rodadas, vitórias, empates |
+| Maior/Menor | Fichas | 6 | acertos, sequência, rodadas |
+| Caça-Níquel | Fichas | 6 | giros, prêmios, jackpots |
+| Porquinho | Moedas | 6 | rodadas, vitórias, pontos |
+| Cara ou Coroa | Moedas | 6 | giros, acertos, sequência |
+| Roleta | Fichas | 6 | giros, vitórias, prêmios |
+| Dados Poker | Pontos | 6 | pontos, rodadas, yahtzees |
+
+Padrão do lote: 2 skins, 2 habilidades limitadas por partida, 1 modo com
+trade-off e 1 cenário. Nos jogos de azar (Vinte e Um, Caça-Níquel e Roleta) a
+loja não altera probabilidades nem paga dinheiro real — vende cosméticos e
+conveniência (dica, contador, histórico, repetir aposta). O teste
+`npm run cards` abre os oito jogos, prova cosméticos, itens, modos e uma jogada,
+compra/equipa todos os itens e valida o manifesto. A calibração de moedas
+desses oito ainda não entra em `tools/economy.mjs`.
+
+## Fase 1/P1 — Portões de qualidade (concluída em 2026-11-29)
+
+| Item | Status | Arquivo |
+|---|---|---|
+| Lint de catálogo/manifesto | feito | `tools/lint-manifest.mjs` |
+| CI em push/PR | feito | `.github/workflows/ci.yml` |
+| Divisão do `arcade1.js` | feito | `js/games/snake.js`, `flappy.js`, `dino.js` |
+| Decisão sobre `powerups.js` | feito (removido) | D-014 |
+| Sincronização de documentação | feito | README, PLANO, BACKLOG, DECISOES, ECONOMIA |
+| Assets WebP e duplicatas | feito | `images/capa.webp`, `images/gpweb.webp` |
+
+O lint cruza código e manifesto por análise estática (limitações em
+`tools/README.md`). O CI não afeta a publicação do GitHub Pages.
+
+## Fase 1/P2 — Passes transversais (concluída em 2026-11-29)
+
+| Item | Status | Arquivo |
+|---|---|---|
+| Foco preso e Escape nos modais | feito | `js/common.js` (`A.trapFocus`), `player.js`, `economy.js` |
+| `aria-label` nos botões só-ícone | feito nos controles de pausa/loja | `js/player.js` |
+| `prefers-reduced-motion` + "Reduzir efeitos" | feito | `js/common.js`, `js/player.js` |
+| `devicePixelRatio` ≤ 2 no canvas de efeitos | feito | `js/common.js` |
+| Pool de partículas do `K.burst` | feito | `js/player.js` |
+| Tutorial com destaque de elemento | feito (D-017) | `js/player.js`, `css/style.css` |
+| Calibração da economia medida | feito (D-018) | `tools/economy.mjs`, `docs/ECONOMIA.md` |
+
+O foco preso cobre tutorial, Ajustes, aviso de saída e loja/desafios. O
+`K.burst` tem teto de 240 partículas e reaproveita objetos. A calibração usa a
+função real de recompensa; a média medida ficou em ~71 moedas/partida na
+Cobrinha, Pássaro e Dino e ~30 na Paciência.
+
+## Pendente de teste manual
+
+Itens que o ambiente de desenvolvimento não consegue validar de verdade:
+
+- toque, vibração, áudio e `safe-area` em aparelho real (Android/iOS);
+- 60 fps em celular intermediário e medição de vazamento em 20 entradas/saídas;
+- contraste AA, foco preso em todos os modais e leitura por leitor de tela;
+- layout em 360×640, 390×844, 768×1024 e 1366×768 além do headless;
+- calibração da curva de moedas com partidas reais;
+- Lighthouse mobile das páginas home e de jogo.
 
 Estimativa: 2–3 dias por jogo (20–30 dias).
 

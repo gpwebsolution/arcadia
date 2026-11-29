@@ -164,3 +164,167 @@ reduz 10% da velocidade, aumenta o vão e dá escudo grátis, controlado por
 próprio e não torna a compra de itens obrigatória. O teste `npm run flappy`
 cobre os blocos de mecânica, a sobrevivência, a dificuldade e o manifesto.
 A dificuldade e o balanceamento ainda precisam de teste manual na Fase 5.
+
+## D-013 — Dino da Fase 2: manifesto fechado, loja própria e Rex Sombrio
+
+**Contexto:** o Dino foi reescrito no código com biomas, fósseis, chefes e
+consultas a `K.shop.owns/equipped`, mas não tinha entrada em `js/manifest.js`.
+A loja caía no manifesto de emergência (`loja: null`), então escudo, salto
+duplo, ímã, modos e cenário eram inalcançáveis. As métricas `metros`, `fosseis`
+e `chefes` não alimentavam desafios nem conquistas, e não havia teste próprio.
+
+**Decisão:** criar o manifesto `dino` casando exatamente com os ids já usados no
+código: skins `skin-neon`/`skin-ouro`; habilidades `escudo-fossil`,
+`salto-duplo` e `ima-fosseis`; modos `modo-turbo` e `modo-noite`; cenário
+`cenario-por-do-sol`. A moeda é **Fósseis 🦴**. O tutorial tem 5 passos, há 5
+desafios e 6 conquistas ligados a `metros`, `fosseis`, `chefes`, `fase` e
+`recorde`. `Arcadia.features.dino` habilita dificuldade nativa e as regras
+foram reescritas em tópicos. O teste `npm run dino` cobre os blocos de
+mecânica, ajuda adaptativa, sobrevivência, dificuldade, compra/equipamento de
+todos os itens e o manifesto.
+
+**Consequência:** o Dino cumpre a mesma Definição de Pronto de Cobrinha e
+Pássaro, e o novo `npm run lint` impede que um jogo volte a referenciar item
+inexistente ou métrica sem uso. O salto duplo é limitado a um segundo salto por
+pulo; o escudo absorve uma batida por fase; o ímã dura 5 s e é usado uma vez por
+fase. O balanceamento ainda precisa de teste manual em celular na Fase 5.
+
+## D-014 — `powerups.js` removido; economia única por jogo
+
+**Contexto:** `js/powerups.js` (840 linhas) descrevia itens, bolsa, vida extra,
+vida infinita, renascimento e desafios compartilhados. O arquivo já estava
+neutralizado por um `return` no topo e não era carregado por `index.html` nem
+por `game.html`, mas continuava no repositório e no BACKLOG como sistema
+concorrente.
+
+**Decisão:** remover o arquivo. A única progressão é a de `js/economy.js`, com
+chave `arc:econ:<id>`, moeda própria e itens declarados no manifesto. Não há
+vida infinita, renascimento automático, drops compartilhados nem carteira
+global.
+
+**Consequência:** o código morto e a ambiguidade documental somem; nenhum dado
+salvo do jogador é afetado, pois as chaves antigas de economia continuam as
+mesmas e a migração segue em `js/save.js`.
+
+## D-015 — `arcade1.js` dividido por jogo
+
+**Contexto:** `arcade1.js` tinha 1668 linhas com 7 jogos. Abrir Pong baixava
+também Cobrinha, Pássaro e Dino (mais de 1.500 linhas desnecessárias).
+
+**Decisão:** extrair Cobrinha, Pássaro Saltitante e Dino para
+`js/games/snake.js`, `js/games/flappy.js` e `js/games/dino.js`, cada um com seu
+próprio IIFE e `A.register`. O campo `arquivo` do catálogo aponta para o novo
+arquivo. `arcade1.js` mantém Pong, Quebra-Tijolos, Invasores e Asteroides.
+
+**Consequência:** o carregamento passa a baixar apenas o jogo aberto. O
+`lint-manifest` confere que o arquivo do catálogo contém o `A.register` do id.
+Novos arquivos de jogo com mais de ~600 linhas devem seguir o mesmo critério.
+
+## D-016 — Efeitos reduzidos configuráveis e pool de partículas
+
+**Contexto:** `A.reduceMotion` era lido uma única vez no carregamento a partir
+de `prefers-reduced-motion`. Quem não expõe a media query (ou quer menos efeitos
+mesmo com o sistema animado) não tinha como desligar tremor, confete e
+partículas. `K.burst` também criava e descartava objetos a cada batida.
+
+**Decisão:** `A.reduceMotion` passa a ser mutável; `A.setReduceMotion(valor)`
+guarda a escolha em `arc:reduceFx` e os Ajustes ganham o interruptor "Reduzir
+efeitos" (vale para todos os jogos). `K.burst` usa um pool fixo de até 240
+partículas e remove as mortas por troca com a última (sem `splice` no meio).
+O canvas de efeitos já limita `devicePixelRatio` a 2.
+
+**Consequência:** o jogador controla os efeitos sem depender do sistema; o
+número de partículas tem teto e a pressão no coletor de lixo cai. O tutorial
+e os testes continuam funcionando, e `npm run snake/flappy/dino` cobre o
+caminho com `prefers-reduced-motion`.
+
+## D-017 — Tutorial com destaque opcional de elemento
+
+**Contexto:** o D-005 deixou o destaque de elementos da tela como versão futura.
+O tutorial centralizado não mostrava onde ficava o canvas ou os controles.
+
+**Decisão:** cada passo do tutorial pode ser uma string (comportamento antigo)
+ou `{ texto, alvo }`, sendo `alvo` um seletor CSS. Quando existe e é encontrado,
+o fundo do tutorial fica transparente e um recorte iluminado (`.tut-spot`)
+destaca o elemento, reposicionado no resize. Sem alvo, o tutorial continua
+centralizado. O `lint-manifest` valida texto e tipo de `alvo`. O Dino usa o
+canvas (`.cv`) no primeiro passo como demonstração.
+
+**Consequência:** os jogos podem apontar para a área de jogo ou para um botão
+sem duplicar lógica no player. Nenhum manifesto antigo precisa mudar.
+
+## D-018 — Calibração da economia medida por ferramenta
+
+**Contexto:** a tabela de `docs/ECONOMIA.md` era uma estimativa manual e não
+refletia a fórmula real depois dos ajustes dos pilotos.
+
+**Decisão:** `tools/economy.mjs` simula 12 partidas casuais nos quatro jogos
+migrados chamando a mesma `A.economy.award` do site e somando os bônus de fase
+da campanha. O cenário (pontuação, fases e frequência de recorde) fica no topo
+da ferramenta; o relatório bruto vai para `report-economy.json`. A tabela do
+`ECONOMIA.md` passa a usar os valores medidos e `npm run economy` entra no
+`npm test`.
+
+**Consequência:** mudanças de fórmula ou preço quebram o teste ou exigem
+atualizar a tabela no mesmo commit. A simulação não substitui o teste manual
+de ritmo no celular, que segue em "Pendente de teste manual".
+
+## D-019 — Quebra-Tijolos como quarto carro-chefe
+
+**Contexto:** o Quebra-Tijolos tinha 45 linhas em `arcade1.js`, sem loja,
+tutorial, desafios, chefes ou itens que caem. Era um dos jogos mais rasos do
+catálogo e abria baixando o arquivo inteiro de arcade.
+
+**Decisão:** extrair o jogo para `js/games/breakout.js` e reescrevê-lo como
+campanha de 40 fases. Tijolos comuns, resistentes, blindados, explosivos,
+móveis, indestrutíveis e regenerativos; núcleos que soltam itens (multibola,
+raquete larga/estreita, laser, bola de fogo, câmera lenta e vida extra); chefe
+com núcleo exposto e ondas de tiro a cada 10 fases; modo Sobrevivência com
+ondas infinitas. A loja tem 7 itens: 2 skins, rede de segurança, laser
+inicial, modo Caos, 2 cenários. Métricas `tijolos`, `itens` e `chefes`
+alimentam 5 desafios e 6 conquistas. O teste `npm run breakout` cobre níveis
+1/5/6/10/11/15/16/21/25/40, ajuda adaptativa, menos movimento, sobrevivência,
+dificuldade, compra de todos os itens e manifesto.
+
+**Consequência:** o jogo cumpre a Definição de Pronto e passa a baixar só o
+próprio arquivo. A simulação da economia ganhou a linha do Quebra-Tijolos. O
+balanceamento fino (chefes e itens) ainda depende de teste manual em celular.
+
+## D-020 — Lote Cartas & Sorte com loja própria sem alterar probabilidades
+
+**Contexto:** oito jogos de `js/games/cards.js` (Vinte e Um, Guerra,
+Maior/Menor, Caça-Níquel, Porquinho, Cara ou Coroa, Roleta e Dados Poker) não
+tinham manifesto, loja, tutorial, desafios nem conquistas, apesar de já terem
+regras e economia básica.
+
+**Decisão:** cada um recebeu manifesto completo com 6 itens (2 skins, 2
+habilidades limitadas por partida, 1 modo com trade-off e 1 cenário), tutorial
+de 5 passos, 4 desafios e 3 conquistas. Os efeitos leem `K.shop.owns`/
+`K.shop.equipped` e alimentam métricas próprias via `K.bump`. O helper
+`shopLook` aplica cenário (`--table-a`/`--table-b`) e skin (`--card-back`,
+`--dice-face`, `--coin-face`, `--slot-frame`). Nos jogos de azar a loja não
+mexe em probabilidades: dica, contador, histórico e repetir aposta são
+conveniência. `tools/cards.mjs` (`npm run cards`) cobre cosméticos, itens,
+modos, uma jogada, compra/equipamento e manifesto dos oito.
+
+**Consequência:** o lote cumpre a Definição de Pronto sem novos arquivos de
+jogo e entra no `npm test`. A calibração de moedas desses títulos fica para
+quando forem incluídos em `tools/economy.mjs`.
+
+## D-021 — Moeda própria do jogo, sem o 🪙 genérico
+
+**Contexto:** a Paciência e outros jogos exibiam o ícone genérico 🪙 como
+“fallback” de moeda, mesmo quando o manifesto define uma moeda temática (a
+Paciência usa 🃏). Isso quebrava a identidade por jogo e confundia o preço dos
+baralhos com uma moeda que não era a do jogo.
+
+**Decisão:** remover o fallback de moeda em `js/economy.js`. `currency()` usa a
+moeda do manifesto, depois o mapa `CURRENCY` e, por fim, o nome da categoria com
+o **ícone do próprio jogo** — nunca um 🪙 genérico. A home da Paciência, o HUD,
+o prêmio de fase, os botões de aposta do Vinte e Um e os atalhos de loja no hub
+e na pausa passam a usar `A.economy.currencyIcon(id)`. O 🪙 só aparece onde é a
+moeda real do jogo (Cara ou Coroa).
+
+**Consequência:** cada jogo mostra sua moeda (🃏 na Paciência, 🂡 no Vinte e Um,
+🎖️ na Guerra etc.). Dados antigos de `owned`/`theme` continuam preservados; a
+mudança é só de exibição.

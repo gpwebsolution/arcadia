@@ -16,30 +16,34 @@ Registrados durante a Fase 0/1 para não entrar de surpresa no meio de uma fase.
 
 ## Jogabilidade
 
-- Aprofundar os 10 carro-chefe da Fase 2. **Cobrinha concluída**; próximos:
-  Pássaro Saltitante, Dino Corredor, Quebra-Tijolos, Blocos Caindo, Come-Come,
-  Invasores do Espaço, 2048, Sudoku e Termo.
+- Aprofundar os 10 carro-chefe da Fase 2. **Cobrinha, Pássaro Saltitante, Dino
+  e Quebra-Tijolos concluídos**; próximos: Blocos Caindo, Come-Come, Invasores
+  do Espaço, 2048, Sudoku e Termo.
+- Loop P3: **lote Cartas & Sorte concluído** (Vinte e Um, Guerra, Maior/Menor,
+  Caça-Níquel, Porquinho, Cara ou Coroa, Roleta e Dados Poker). Próximos lotes:
+  tabuleiro, palavras e reflexo, mantendo o padrão de 6 itens, tutorial,
+  desafios e conquistas por jogo.
 - Novos jogos de esportes, cartas/tabuleiro e categorias Estratégia/Ocioso.
-- Dificuldade adaptativa leve após derrotas repetidas (já na Cobrinha).
+- Dificuldade adaptativa leve após derrotas repetidas (já na Cobrinha, Dino e
+  Quebra-Tijolos).
 - Fluxo de Novo jogo / Continuar / Sobrevivência e escolha de dificuldade antes
   da partida: **concluído**; falta integração profunda nos jogos de passo fixo.
-- Chefes/fases especiais a cada 10 fases (já na Cobrinha).
-- Revisar `powerups.js` e sua relação com `economy.js` (itens antigos e
-  renascimento) para evitar dois sistemas concorrentes.
-- Capas 16:9/1:1 da Cobrinha e teste manual em celular real.
+- Chefes/fases especiais a cada 10 fases (já na Cobrinha e no Quebra-Tijolos).
+- Capas 16:9/1:1 da Cobrinha, Pássaro, Dino e Quebra-Tijolos e teste manual em
+  celular real.
 
 ## Técnico
 
-- Medir 60 fps em celular intermediário e limitar `devicePixelRatio` a 2.
-- Pool de partículas para `K.burst`.
 - Teste de vazamento: entrar/sair 20 vezes e comparar listeners/memória.
 - Teste de lógica pura para Xadrez, Sudoku, Paciência e geradores de fase.
 - Lighthouse mobile nas páginas home e de jogo.
 - Teste manual em aparelho real (toque, vibração, áudio, safe-area).
-- Revisar acessibilidade: foco visível, contraste AA, `aria-label`, modais com
-  foco preso e `prefers-reduced-motion` nos efeitos de jogo.
+- Revisar contraste AA e leitura por leitor de tela; foco preso e `aria-label`
+  já foram aplicados aos modais principais (D-016/D-017).
 - Substituir `console.error` de fluxo esperado por mensagem amigável (o smoke
   test falha de propósito em erro de console; manter apenas erros reais).
+- Medir 60 fps em celular intermediário; o teto de `devicePixelRatio` e o pool
+  de partículas já entraram, falta a medição em aparelho real.
 
 ## Conteúdo e licenças
 
